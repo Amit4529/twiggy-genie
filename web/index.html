@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Twiggy · Food delivery with Genie</title>
+    <link rel="icon" href="/images/mark.svg" />
+    <link rel="stylesheet" href="/styles/base.css" />
+    <link rel="stylesheet" href="/styles/home.css" />
+    <link rel="stylesheet" href="/styles/panels.css" />
+    <link rel="stylesheet" href="/styles/phone.css" />
+    <link rel="stylesheet" href="/styles/account.css" />
+    <link rel="stylesheet" href="/styles/genie.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div id="topbar">
+      <header>
+        <div class="wrap nav">
+          <a class="brand" href="/"
+            ><img
+              width="40"
+              height="40"
+              src="/images/mark.svg"
+              alt=""
+            />twiggy</a
+          >
+          <button class="location" data-action="profile">
+            <i class="icon-map-pin"></i><span id="city">Delivery</span
+            ><i class="icon-chevron-down"></i>
+          </button>
+          <form id="search-form" class="search" role="search">
+            <i class="icon-search"></i
+            ><input
+              id="search"
+              maxlength="128"
+              type="search"
+              placeholder="Search dishes or restaurants"
+              aria-label="Search dishes or restaurants"
+              enterkeyhint="search"
+            /><button
+              id="search-count"
+              aria-live="polite"
+              aria-controls="browse"
+              hidden
+            ></button>
+          </form>
+          <button aria-label="Orders" data-action="orders">
+            <i class="icon-receipt-text"></i><span>Orders</span>
+          </button>
+          <button aria-label="Cart" data-action="cart">
+            <i class="icon-shopping-bag"></i><span>Cart</span
+            ><b id="count">…</b>
+          </button>
+          <button id="avatar" data-action="login" aria-label="Sign in">
+            <i aria-hidden="true" class="icon-user-round"></i>Sign in
+          </button>
+        </div>
+      </header>
+      <div id="dock"></div>
+    </div>
+    <main class="wrap">
+      <section class="hero">
+        <div class="intro">
+          <div class="kicker"><i class="icon-sparkles"></i>Twiggy Genie</div>
+          <h1>What are you<br />craving <em>today?</em></h1>
+          <form class="ask" id="hero-form">
+            <input
+              name="text"
+              autocomplete="off"
+              maxlength="1000"
+              aria-label="Ask Genie"
+              placeholder="Ask Genie for a dish…"
+            /><button
+              type="button"
+              data-action="mic"
+              aria-label="Order by voice"
+            >
+              <i class="icon-mic"></i></button
+            ><button aria-label="Ask Genie">
+              <i class="icon-arrow-up"></i>
+            </button>
+          </form>
+          <div class="ideas">
+            <button data-ask="Suggest something spicy under ₹300">
+              Spicy under ₹300</button
+            ><button data-ask="Show me a quick veg lunch">
+              Quick &amp; veg</button
+            ><button data-ask="Suggest a dessert">Desserts</button>
+          </div>
+        </div>
+      </section>
+      <p id="saved-cart-note" role="status" hidden></p>
+      <section id="personal" aria-live="polite"></section>
+      <section id="recommend"></section>
+      <section id="browse">
+        <div class="row section-title">
+          <div>
+            <h2 id="title" tabindex="-1">Restaurants near you</h2>
+            <div id="kitchen-count" role="status"></div>
+          </div>
+          <div class="filters" id="filters"></div>
+        </div>
+        <div id="cards" aria-live="polite">
+          <p>Finding kitchens near you…</p>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      Twiggy Genie · Simulated delivery · Photos illustrate cuisines. Allergen
+      labels come from the supplied menus and cannot rule out cross-contact.
+    </footer>
+    <dialog id="panel" aria-labelledby="panel-title"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
