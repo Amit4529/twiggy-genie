@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { launch } from "./harness.js";
+import { message } from "./request.js";
+import { chat } from "../src/http/chat.js";
+process.env.STREAM_DELAY = "0";
+test("Hinglish, clarification, preview, explicit consent and tracking", async (t) => {
+  const h = await launch(chat);
+  t.after(h.close);
+  const token = await h.issue({ city: "Bengaluru", diet: "veg", budget: 1000 });
+  const say = (text) => message(h, token, text);
+  assert.equal((await say("make it two")).kind, "clarify");
+  const initial = await say("bhai ek dosa mangwa de");
+  assert.equal(initial.kind, "preview", initial.text);
+  assert.equal(initial.stream, initial.text);
+  assert.equal((await say("ek aur add kar de")).preview.items[0].quantity, 2);
+  assert.equal((await say("haan")).kind, "ordered");
+  assert.equal((await say("yes")).kind, "clarify");
+  assert.equal((await say("where is my order")).order.status, "PLACED");
+  assert.equal((await say("my usual")).kind, "options");
+});
+test("High-value orders need two separate approvals", async (t) => {
+  const h = await launch(chat);
+  t.after(h.close);
+  const token = await h.issue({ city: "Mumbai", diet: "veg", budget: 10000 });
+  const say = (text) => message(h, token, text);
+  const first = await say("order 15 paneer biryanis");
+  assert.equal(first.kind, "preview", first.text);
+  assert.equal((await say("yes")).kind, "extra");
+  assert.equal(h.db.prepare("SELECT count(*) n FROM orders").get().n, 0);
+  assert.equal((await say("yes")).kind, "ordered");
+});
