@@ -34,6 +34,7 @@ const dish = z.object({
 });
 const summary = restaurant.extend({
   distance_km: z.number(),
+  offer: z.object({ dish_id: did, price, eta_minutes: positive }),
   min_price: price,
   eta_minutes: positive,
   matches: positive,
@@ -42,6 +43,9 @@ const summary = restaurant.extend({
 export const filters = z.strictObject({
   city: z.string().max(60).optional(),
   query: z.string().max(128).optional(),
+  dish_only: z.boolean().optional(),
+  exclude_dish_id: did.optional(),
+  veg_type: z.enum(["veg", "nonveg", "egg"]).optional(),
   cuisine: z.string().max(60).optional(),
   diet: diet.optional(),
   veg: z.boolean().optional(),
@@ -57,31 +61,88 @@ export const filters = z.strictObject({
 });
 export const results = z.object({ restaurants: z.array(summary) });
 export const menu = z.object({ restaurant, dishes: z.array(dish) });
+const guard = z
+  .strictObject({
+    expected_price: price.optional(),
+    max_total: positive.optional(),
+    exclude_allergens: z.array(z.enum(allergens)).optional(),
+    diet: diet.optional(),
+    max_eta_minutes: positive.optional(),
+    min_spice: spice.optional(),
+    max_spice: spice.optional(),
+  })
+  .optional();
+export const review = z.strictObject({ guard, revision: price.optional() });
 export const addition = z.strictObject({
   dish_id: did,
+  guard,
   quantity: positive.max(99).default(1),
   revision: price.optional(),
   restaurant_id: rid.optional(),
 });
-export const edit = z
-  .strictObject({
+// The SDK requires an object at the schema root. Generate both discovery
+// and runtime validation from the same strict, disjoint variants.
+function variants(shape, choices) {
+  const oneOf = choices.map((schema) => {
+    const { $schema, ...fields } = z.toJSONSchema(schema, {
+      target: "draft-7",
+      io: "input",
+    });
+    return fields;
+  });
+  return z
+    .strictObject(shape)
+    .refine(
+      (value) => choices.some((schema) => schema.safeParse(value).success),
+      "Supply the fields for exactly one operation.",
+    )
+    .meta({ oneOf });
+}
+const revision = price.optional();
+const amount = positive.max(99);
+const line = { dish_id: did, revision };
+export const edit = variants(
+  {
     mode: z.enum(["set", "remove", "clear", "swap", "replace"]),
     dish_id: did.optional(),
     replace_id: did.optional(),
-    quantity: positive.max(99).optional(),
-    revision: price.optional(),
-  })
-  .refine(
-    (a) =>
-      a.mode === "clear" ||
-      (a.dish_id &&
-        (a.mode !== "swap" || a.replace_id) &&
-        (a.mode !== "set" || a.quantity) &&
-        (a.mode !== "replace" || (a.quantity && a.revision !== undefined)) &&
-        (a.mode === "swap" || !a.replace_id)),
-    "Choose a dish and the fields for this edit.",
-  );
+    guard,
+    quantity: amount.optional(),
+    revision,
+  },
+  [
+    z.strictObject({ mode: z.literal("clear"), revision }),
+    z.strictObject({
+      mode: z.literal("remove"),
+      ...line,
+      quantity: amount.optional(),
+    }),
+    z.strictObject({
+      mode: z.literal("set"),
+      ...line,
+      quantity: amount,
+      guard,
+    }),
+    z.strictObject({
+      mode: z.literal("swap"),
+      ...line,
+      replace_id: did,
+      quantity: amount.optional(),
+      guard,
+    }),
+    z.strictObject({
+      mode: z.literal("replace"),
+      dish_id: did,
+      revision: price,
+      quantity: amount,
+      guard,
+    }),
+  ],
+);
 export const cart = z.object({
+  unavailable: z
+    .array(z.strictObject({ id: did, quantity: positive }))
+    .optional(),
   items: z.array(dish.extend({ quantity: positive })),
   total: price,
   restaurant: restaurant.nullable(),
@@ -101,10 +162,19 @@ export const order = cart.extend({
   placed_at: positive,
   status: z.enum([...stages, "CANCELLED"]),
 });
-export const placed = z.object({
-  ...order.partial().shape,
-  total: price,
-  requires_second_confirmation: z.boolean().optional(),
-  confirmation_id: confirmation.optional(),
-  expires_at: positive.optional(),
+const repeat = z.strictObject({
+  total: positive.min(2001),
+  requires_second_confirmation: z.literal(true),
+  confirmation_id: confirmation,
+  expires_at: positive,
 });
+export const placed = variants(
+  {
+    ...order.partial().shape,
+    total: price,
+    requires_second_confirmation: z.literal(true).optional(),
+    confirmation_id: confirmation.optional(),
+    expires_at: positive.optional(),
+  },
+  [order.strict(), repeat],
+);

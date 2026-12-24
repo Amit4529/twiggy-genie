@@ -9,7 +9,7 @@ const tool = (description, inputSchema, outputSchema) => ({
 });
 export const tools = {
   search_restaurants: tool(
-    "Search your delivery city. Open by default. Filters apply to the same dish. Prices in INR. Use get_menu to inspect each dish.",
+    "Search your delivery city. Open by default. Filters apply to the same dish. rank_by sorts restaurants and dishes, open first. Quote offer.price (INR) with offer.eta_minutes for its dish. This is the cheapest match unless ranking by eta, when min_price may refer to another dish. Use get_menu for details.",
     t.filters,
     t.results,
   ),
@@ -23,15 +23,19 @@ export const tools = {
     t.addition,
     t.cart,
   ),
-  view_cart: tool("Review current portions and total.", none, t.cart),
+  view_cart: tool(
+    "Review available portions and subtotal. Remove unavailable lines by ID before checkout.",
+    none,
+    t.cart,
+  ),
   edit_cart: tool(
-    "Set a quantity, remove a dish, clear, or swap a single dish. After explicit approval only, replace the whole cart with dish_id and quantity at the reviewed revision.",
+    "Set requires dish_id and quantity. Remove subtracts quantity, or deletes the whole line if omitted. Clear takes only an optional revision. Swap replaces replace_id with dish_id and preserves the count unless quantity is specified. After explicit approval only, replace the entire cart with dish_id and quantity at the reviewed revision.",
     t.edit,
     t.cart,
   ),
   preview_order: tool(
     "Check the cart. Show items, total, delivery address and ETA to the user. Wait for an explicit yes before using this single-use ID.",
-    none,
+    t.review,
     t.preview,
   ),
   place_order: tool(
@@ -46,8 +50,14 @@ export const tools = {
     t.order,
   ),
   list_orders: tool(
-    "Your last 30 orders, newest first.",
-    none,
+    "Up to 30 orders, newest first. Optional 8-character order prefix searches all your orders.",
+    z.strictObject({
+      current_city_only: z.boolean().optional(),
+      order_prefix: z
+        .string()
+        .regex(/^[a-f0-9]{8}$/)
+        .optional(),
+    }),
     z.object({ orders: z.array(t.order) }),
   ),
 };

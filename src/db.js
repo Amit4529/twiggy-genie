@@ -54,7 +54,13 @@ function accountTables(db) {
   ) {
     db.exec("ALTER TABLE users ADD COLUMN display_name TEXT");
   }
-  db.exec(`CREATE TABLE IF NOT EXISTS favorites(
+  db.exec(`CREATE TABLE IF NOT EXISTS order_limits(
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  city TEXT NOT NULL,
+  constraints_json TEXT NOT NULL CHECK(json_valid(constraints_json)),
+  PRIMARY KEY(owner,city)
+ ) STRICT;
+ CREATE TABLE IF NOT EXISTS favorites(
   owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   restaurant_id TEXT NOT NULL REFERENCES restaurants(id),
   saved_at INTEGER NOT NULL,

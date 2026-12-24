@@ -1,10 +1,19 @@
+import { checkDraft, verifyQuote } from "./limits.js";
 import { randomUUID } from "node:crypto";
 import { secret } from "./auth.js";
 import { save, summarize } from "./cart.js";
 import { check } from "./errors.js";
 import { track } from "./lifecycle.js";
-export function preview(db, u) {
+export function preview(db, u, args = {}) {
+  check(
+    args.revision === undefined || args.revision === u.revision,
+    "CHANGED",
+    "Review your current cart.",
+    409,
+  );
   const cart = summarize(db, u);
+  checkDraft(db, u, cart);
+  verifyQuote(cart, args);
   check(cart.items.length, "EMPTY", "Your cart is empty. Choose a dish first.");
   const confirmation_id = secret();
   const expires_at = Date.now() + 300000;
@@ -38,6 +47,7 @@ export function place(db, u, id) {
     409,
   );
   const cart = summarize(db, u);
+  checkDraft(db, u, cart);
   check(
     row.snapshot === JSON.stringify({ ...cart, address: u.profile.address }),
     "CHANGED",

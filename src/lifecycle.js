@@ -22,10 +22,17 @@ function present(row) {
     ...JSON.parse(row.snapshot),
   };
 }
-export function history(db, id) {
+export function history(db, id, { order_prefix, city } = {}) {
+  const prefix = order_prefix ? " AND substr(id,1,8)=?" : "";
+  const scope = city ? " AND json_extract(snapshot,'$.restaurant.city')=?" : "";
   return db
-    .prepare("SELECT * FROM orders WHERE owner=? ORDER BY placed DESC LIMIT 30")
-    .all(id)
+    .prepare(
+      "SELECT * FROM orders WHERE owner=?" +
+        prefix +
+        scope +
+        " ORDER BY placed DESC, rowid DESC LIMIT 30",
+    )
+    .all(id, ...(order_prefix ? [order_prefix] : []), ...(city ? [city] : []))
     .map(present);
 }
 export function track(db, id, orderId, cancel = false) {

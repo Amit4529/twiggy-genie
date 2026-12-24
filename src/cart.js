@@ -1,4 +1,5 @@
 import { dish, restaurant } from "./catalog.js";
+import { checkDraft, endDraft, verifyQuote } from "./limits.js";
 import { allow, checkTotal } from "./policy.js";
 import { check, Problem } from "./errors.js";
 import { profile } from "./profile.js";
@@ -33,12 +34,34 @@ export function summarize(db, u, lines = u.cart) {
     revision: u.revision,
   };
 }
-export function save(db, u, lines) {
-  const cart = summarize(db, { ...u, revision: u.revision + 1 }, lines);
+// A deleted menu row still has a stored line ID. Surface it for removal
+// while keeping preview and placement on the strict summarize path.
+export function viewCart(db, u) {
+  try {
+    return summarize(db, u);
+  } catch (error) {
+    if (error.code !== "DISH") throw error;
+    const exists = db.prepare("SELECT 1 FROM dishes WHERE id=?");
+    const available = [],
+      unavailable = [];
+    for (const item of u.cart)
+      (exists.get(item.id) ? available : unavailable).push(item);
+    return { ...summarize(db, u, available), unavailable };
+  }
+}
+export function save(db, u, lines, { removing = false, request } = {}) {
+  const next = { ...u, revision: u.revision + 1, cart: lines };
+  const cart = removing ? viewCart(db, next) : summarize(db, next);
+  verifyQuote(cart, request);
+  if (!lines.length && !removing) endDraft(db, u);
+  else if (!removing) checkDraft(db, u, cart, request?.guard?.max_total);
   if (
     !lines.length ||
+    cart.unavailable?.length ||
     (u.cart[0] &&
-      dish(db, u.cart[0].id, u.profile).restaurant_id !== cart.restaurant.id)
+      db
+        .prepare("SELECT restaurant_id FROM dishes WHERE id=?")
+        .get(u.cart[0].id)?.restaurant_id !== cart.restaurant?.id)
   )
     db.prepare("UPDATE users SET invite=NULL WHERE id=?").run(u.id);
   db.prepare("UPDATE users SET cart=?,revision=revision+1 WHERE id=?").run(
@@ -65,9 +88,18 @@ export function change(db, u, a) {
       "Review your current cart before replacing it.",
       409,
     );
-    return save(db, u, [{ id: a.dish_id, quantity: a.quantity }]);
+    return save(db, u, [{ id: a.dish_id, quantity: a.quantity }], {
+      request: a,
+    });
   }
-  if (a.mode === "clear") return save(db, u, []);
+  if (a.mode === "clear") {
+    if (!u.cart.length) {
+      // End explicit order preferences without discarding a hidden, incompatible basket.
+      endDraft(db, u);
+      return summarize(db, u);
+    }
+    return save(db, u, []);
+  }
   if (a.restaurant_id)
     check(
       dish(db, a.dish_id, u.profile).restaurant_id === a.restaurant_id,
@@ -78,7 +110,21 @@ export function change(db, u, a) {
   const lines = u.cart.filter((i) => i.id !== a.dish_id);
   if (a.mode === "remove" || a.mode === "set")
     check(existing, "MISSING", "That item is no longer in the cart.");
-  if (a.mode === "remove") return save(db, u, lines);
+  if (a.mode === "remove") {
+    const count = a.quantity ?? existing.quantity;
+    check(
+      Number.isSafeInteger(count) && count >= 1 && count <= existing.quantity,
+      "QUANTITY",
+      "Check the number of portions to remove.",
+    );
+    const remaining =
+      count === existing.quantity
+        ? lines
+        : u.cart.map((i) =>
+            i.id === a.dish_id ? { ...i, quantity: i.quantity - count } : i,
+          );
+    return save(db, u, remaining, { removing: true });
+  }
   if (a.replace_id) {
     check(
       u.cart.some((i) => i.id === a.replace_id) && a.replace_id !== a.dish_id,
@@ -86,19 +132,28 @@ export function change(db, u, a) {
       "Choose a different replacement for an item in your cart.",
     );
   }
-  const qty = a.quantity ?? 1;
+  const qty =
+    a.quantity ??
+    (a.mode === "swap"
+      ? u.cart.find((i) => i.id === a.replace_id)?.quantity
+      : 1);
   check(
     Number.isInteger(qty) && qty > 0,
     "QUANTITY",
     "Choose a positive quantity.",
   );
-  return save(db, u, [
-    ...lines.filter((i) => i.id !== a.replace_id),
-    {
-      id: a.dish_id,
-      quantity: qty + (a.mode === "set" ? 0 : (existing?.quantity ?? 0)),
-    },
-  ]);
+  return save(
+    db,
+    u,
+    [
+      ...lines.filter((i) => i.id !== a.replace_id),
+      {
+        id: a.dish_id,
+        quantity: qty + (a.mode === "set" ? 0 : (existing?.quantity ?? 0)),
+      },
+    ],
+    { request: a },
+  );
 }
 function forgetSaved(db, id, city) {
   db.prepare("DELETE FROM city_carts WHERE owner=? AND city=?").run(id, city);
