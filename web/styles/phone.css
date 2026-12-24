@@ -1,0 +1,284 @@
+@media (max-width: 1050px) {
+  .nav {
+    gap: 16px;
+  }
+  .location {
+    padding-left: 14px;
+  }
+  .nav button span:not(#city) {
+    display: none;
+  }
+  .intro {
+    width: 64%;
+  }
+  .hero {
+    background-position: 50% center;
+  }
+  .ideas button {
+    font-size: 11px;
+  }
+  .section-title {
+    gap: 18px;
+  }
+  #cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .nav {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 12px 0;
+    gap: 12px;
+  }
+  .brand {
+    font-size: 27px;
+  }
+  .brand img {
+    width: 32px;
+    height: 32px;
+  }
+  .nav .search {
+    order: 5;
+    flex-basis: 100%;
+    max-width: none;
+    min-height: 42px;
+  }
+  .location {
+    font-size: 13px;
+    margin-right: auto;
+    gap: 4px;
+    padding-left: 6px;
+  }
+  #avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .intro {
+    width: 85%;
+    padding: 24px;
+  }
+  .ask {
+    max-width: 390px;
+  }
+  .hero {
+    background-position: 46% center;
+  }
+  #cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
+  }
+  #browse {
+    scroll-margin-top: 130px;
+  }
+  .filters {
+    overflow: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .chip {
+    font-size: 12px;
+    padding: 9px 11px;
+  }
+  .categories {
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 580px) {
+  .wrap {
+    width: 92%;
+  }
+  .nav {
+    gap: 10px;
+  }
+  .brand {
+    font-size: 24px;
+    gap: 4px;
+  }
+  .brand img {
+    width: 29px;
+    height: 29px;
+  }
+  .location i[class] {
+    font-size: 14px;
+  }
+  .nav button {
+    gap: 4px;
+  }
+  .nav button[data-action="orders"],
+  .nav button[data-action="cart"] {
+    position: relative;
+    font-size: 0;
+  }
+  #count {
+    position: absolute;
+    top: -8px;
+    right: -5px;
+    font-size: 10px;
+    min-width: 15px;
+  }
+  .hero {
+    background-size: auto 75%;
+    background-repeat: no-repeat;
+    background-position: 21% top;
+    background-color: #f24a1f;
+    margin: 16px 0 24px;
+    border-radius: 21px;
+  }
+  .hero:before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(0deg, #f24a1f 25%, transparent 50%),
+      linear-gradient(90deg, #f24a1f 8%, #ee441ad9 45%, transparent 75%);
+    z-index: -1;
+  }
+  .intro {
+    width: 100%;
+    padding: 20px 16px 16px;
+  }
+  .kicker {
+    font-size: 12px;
+  }
+  .kicker i[class] {
+    font-size: 16px;
+  }
+  h1 {
+    font-size: clamp(30px, 8.3vw, 41px);
+    margin: 12px 0 24px;
+  }
+  .ask {
+    max-width: none;
+    padding: 6px 6px 6px 12px;
+    gap: 3px;
+    border-radius: 14px;
+  }
+  .ask button {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  .ask input {
+    font-size: 13px;
+  }
+  .ideas {
+    gap: 4px;
+    margin-top: 10px;
+    flex-wrap: nowrap;
+  }
+  .ideas button {
+    font-size: 10px;
+    padding: 5px 8px;
+    white-space: nowrap;
+    min-height: 28px;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  .text-link {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .text-link i[class] {
+    font-size: 14px;
+  }
+  .categories {
+    gap: 10px;
+    padding: 15px 0 4px;
+  }
+  .categories button {
+    font-size: 12px;
+    flex-basis: 78px;
+  }
+  .circle {
+    width: 68px;
+  }
+  #browse {
+    margin-top: 20px;
+    padding-top: 21px;
+  }
+  .section-title {
+    gap: 13px;
+    margin-bottom: 16px;
+  }
+  .cover,
+  .card {
+    border-radius: 13px;
+  }
+  .cover {
+    aspect-ratio: 1.23;
+  }
+  .card .row {
+    gap: 4px;
+  }
+  .card-copy {
+    padding: 9px 0 0;
+  }
+  .card strong {
+    font-size: 14px;
+    letter-spacing: -0.04em;
+  }
+  .rating {
+    font-size: 10px;
+    padding: 2px 4px;
+    border-radius: 6px;
+  }
+  .card p,
+  .card .price {
+    font-size: 12px;
+  }
+  .eta {
+    bottom: 7px;
+    left: 7px;
+    font-size: 10px;
+    padding: 4px 7px;
+  }
+  .body,
+  .top,
+  .foot {
+    padding: 16px;
+  }
+  .thumb {
+    width: 59px;
+  }
+  .dish {
+    gap: 10px;
+  }
+  .details h3 {
+    font-size: 15px;
+  }
+  .details,
+  .details p {
+    font-size: 11px;
+  }
+  #dock {
+    bottom: 16px;
+  }
+  #dock button {
+    font-size: 14px;
+    padding: 12px 18px;
+  }
+}
+@media (max-width: 370px) {
+  .location i:first-child,
+  .ideas button:last-child,
+  .thumb {
+    display: none;
+  }
+  .nav {
+    gap: 6px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .location {
+    font-size: 12px;
+  }
+  .rating {
+    font-size: 9px;
+  }
+  #recommend .text-link i {
+    display: none;
+  }
+}

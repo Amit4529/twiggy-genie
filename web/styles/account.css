@@ -1,0 +1,386 @@
+#avatar {
+  width: auto;
+  min-width: 42px;
+  max-width: 170px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: white;
+  gap: 7px;
+  padding: 0 17px;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+#avatar:hover {
+  background: #4c342b;
+}
+#avatar i[class] {
+  font-size: 17px;
+}
+#avatar[data-action="profile"] {
+  background: #fff1e8;
+  color: #a63514;
+  padding: 4px 12px 4px 4px;
+}
+#avatar b {
+  background: var(--orange);
+  color: white;
+  border-radius: 50%;
+  width: 33px;
+  height: 33px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+#avatar span,
+.kicker {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav .search {
+  margin-right: auto;
+}
+.auth-art {
+  background: url("/images/feast.png") center/cover;
+  aspect-ratio: 3.4;
+  border-radius: 17px;
+  display: flex;
+  align-items: center;
+  padding: 24px;
+}
+.auth-art img {
+  border: 3px solid white;
+  border-radius: 18px;
+}
+.auth-switch {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 22px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.auth-switch button {
+  font-size: 16px;
+}
+#auth-form {
+  margin-top: 24px;
+}
+#auth-error {
+  color: #ac2514;
+  font-size: 14px;
+}
+#auth-error:empty {
+  display: none;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 52px;
+}
+.password button {
+  position: absolute;
+  right: 8px;
+  width: 36px;
+  top: 0;
+  bottom: 0;
+  color: var(--muted);
+}
+p.privacy {
+  font-size: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.privacy i[class] {
+  font-size: 13px;
+}
+.restaurant-card {
+  min-width: 0;
+  position: relative;
+}
+.card {
+  width: 100%;
+}
+.heart {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  border-radius: 50%;
+  background: #fffffff2;
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 2px 12px #35180022;
+}
+.heart[aria-pressed="true"] {
+  color: #cf361a;
+  font-size: 23px;
+  font-family: Arial, sans-serif;
+}
+.heart i[class] {
+  font-size: 18px;
+}
+.history-label,
+.activity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--pale);
+  border-radius: 15px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+.history-label {
+  font-size: 13px;
+}
+.history-label button,
+.activity button {
+  margin-left: auto;
+}
+.activity {
+  padding: 16px 20px;
+  border: 1px solid #efdfd0;
+  background: #fffaf5;
+  gap: 18px;
+  margin: 0 0 26px;
+}
+.activity .thumb {
+  flex-shrink: 0;
+}
+.activity strong {
+  display: block;
+  font-size: 18px;
+  margin: 3px 0;
+}
+.activity small {
+  color: var(--green);
+  font-weight: 800;
+}
+.activity i[class] {
+  font-size: 15px;
+  vertical-align: middle;
+}
+.activity p,
+.bot small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.activity div:nth-child(2) {
+  min-width: 0;
+}
+.activity p {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+@media (max-width: 1050px) {
+  #avatar[data-action="profile"] {
+    min-width: 38px;
+    padding: 3px;
+  }
+  #avatar[data-action="profile"] i {
+    display: none;
+  }
+  .filters {
+    overflow: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 780px) {
+  #avatar {
+    font-size: 13px;
+    min-width: 0;
+    padding: 0 13px;
+  }
+  #avatar i[class] {
+    display: none;
+  }
+  #avatar b {
+    width: 29px;
+    height: 29px;
+  }
+  .activity {
+    padding: 12px;
+    gap: 10px;
+  }
+  .activity strong {
+    font-size: 15px;
+  }
+  .activity .chip {
+    padding: 9px 10px;
+  }
+  .activity button i {
+    display: none;
+  }
+}
+@media (max-width: 580px) {
+  .nav {
+    gap: 8px;
+  }
+  #avatar {
+    font-size: 12px;
+    padding: 0 11px;
+  }
+  .location #city {
+    max-width: 90px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .heart {
+    width: 30px;
+    height: 30px;
+    right: 8px;
+    top: 8px;
+  }
+  .heart i[class] {
+    font-size: 15px;
+  }
+  .activity .thumb {
+    width: 45px;
+  }
+}
+@media (max-width: 370px) {
+  .brand img {
+    display: none;
+  }
+  .nav {
+    gap: 5px;
+  }
+  .location #city {
+    max-width: 68px;
+  }
+  .nav .location {
+    padding-left: 0;
+    border: 0;
+  }
+  .nav [data-action="orders"] {
+    margin-left: auto;
+  }
+  .nav button[data-action="cart"] {
+    margin-right: 4px;
+  }
+}
+
+#unsaved {
+  margin-top: 14px;
+  padding: 16px;
+  background: var(--pale);
+  border-radius: 14px;
+}
+#unsaved p {
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .nav {
+    height: auto;
+    padding: 10px 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 10px 8px;
+  }
+  .nav .search {
+    grid-column: 1 / -1;
+    order: 5;
+    max-width: none;
+    width: 100%;
+  }
+  #browse {
+    scroll-margin-top: 135px;
+  }
+  .nav .location {
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+  .nav #city {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 410px) {
+  .nav {
+    column-gap: 6px;
+  }
+  .nav .location {
+    border: 0;
+    padding-left: 0;
+  }
+  .nav .location i:first-child {
+    display: none;
+  }
+  .nav .brand {
+    font-size: 22px;
+  }
+  #avatar {
+    padding: 0 9px;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1200px) {
+  .nav {
+    gap: 14px;
+  }
+  .nav .location {
+    padding-left: 10px;
+  }
+  #avatar {
+    max-width: 125px;
+  }
+}
+@media (max-width: 580px) {
+  .nav .brand {
+    margin-right: 4px;
+  }
+  #dock {
+    position: absolute;
+    right: 4%;
+    bottom: 10px;
+  }
+  #dock button.genie {
+    height: 42px;
+    width: 82px;
+    padding: 0;
+    border-radius: 13px;
+    box-shadow: none;
+    gap: 5px;
+    font-size: 13px;
+  }
+  #dock .genie i {
+    font-size: 17px;
+  }
+  #dock .mini-cart {
+    position: fixed;
+    right: 4%;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  html {
+    scroll-padding-bottom: 78px;
+  }
+  #search-form {
+    width: calc(100% - 90px);
+    margin: 0;
+    padding: 0 10px;
+    gap: 7px;
+  }
+  #search-form input {
+    font-size: 13px;
+  }
+  #search-count {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  #dock button.genie {
+    width: 42px;
+    font-size: 0;
+    gap: 0;
+  }
+  #dock .genie i {
+    font-size: 21px;
+  }
+  #search-form {
+    width: calc(100% - 50px);
+  }
+}
