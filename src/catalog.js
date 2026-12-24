@@ -1,4 +1,6 @@
 import { check } from "./errors.js";
+import { matchesDish } from "./dish-match.js";
+import { cityName } from "./profile.js";
 import { travel, distance } from "./geo.js";
 import { conflict, suitable } from "./policy.js";
 function kitchen(row) {
@@ -44,7 +46,7 @@ const matches = (s, q) =>
 
 export function search(db, p, f = {}) {
   const results = [];
-  if (f.city && f.city.toLowerCase() !== p.city.toLowerCase())
+  if (f.city?.trim() && cityName.safeParse(f.city).data !== p.city)
     return { restaurants: [] };
   const rows = db
     .prepare(
@@ -72,6 +74,9 @@ export function search(db, p, f = {}) {
         (d) =>
           !conflict(d, p) &&
           (!f.diet || suitable(d, f.diet)) &&
+          (!f.veg_type || f.veg_type === d.veg_type) &&
+          d.id !== f.exclude_dish_id &&
+          (!f.dish_only || matchesDish(d.name, f.query)) &&
           (!f.veg || suitable(d, "veg")) &&
           !d.allergens.some((a) => f.exclude_allergens?.includes(a)) &&
           matches([r.cuisine, r.name, d.name].join(" "), f.query ?? ""),
@@ -87,21 +92,41 @@ export function search(db, p, f = {}) {
             : 0;
       return first || b.rating - a.rating || a.price - b.price;
     });
+    const cheapest = items.reduce((a, b) =>
+      b.price < a.price ||
+      (b.price === a.price && b.eta_minutes < a.eta_minutes)
+        ? b
+        : a,
+    );
+    const featured = f.rank_by === "eta" ? sorted[0] : cheapest;
     results.push({
       ...r,
       distance_km: +distance(p, r).toFixed(2),
-      eta_minutes: Math.min(...items.map((d) => d.eta_minutes)),
-      min_price: Math.min(...items.map((d) => d.price)),
+      min_price: cheapest.price,
+      eta_minutes: featured.eta_minutes,
+      offer: {
+        dish_id: featured.id,
+        price: featured.price,
+        eta_minutes: featured.eta_minutes,
+      },
       matches: items.length,
       top_dishes: sorted.slice(0, 3),
     });
   }
+  const rank =
+    f.rank_by === "price"
+      ? "min_price"
+      : f.rank_by === "eta"
+        ? "eta_minutes"
+        : null;
   return {
     restaurants: results.sort(
       (a, b) =>
         Number(b.is_open) - Number(a.is_open) ||
+        (rank ? a[rank] - b[rank] : 0) ||
         b.rating - a.rating ||
-        a.eta_minutes - b.eta_minutes,
+        a.eta_minutes - b.eta_minutes ||
+        a.id.localeCompare(b.id),
     ),
   };
 }
