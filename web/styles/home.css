@@ -1,0 +1,358 @@
+#topbar {
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  z-index: 5;
+  position: sticky;
+  top: 0;
+}
+.nav,
+.brand,
+.search,
+.ask,
+.kicker,
+.ideas,
+.categories,
+.filters,
+#dock,
+.eta {
+  display: flex;
+  align-items: center;
+}
+.nav {
+  height: 80px;
+  gap: clamp(16px, 2.3vw, 34px);
+}
+.brand {
+  text-decoration: none;
+  color: var(--orange);
+  font-size: 34px;
+  gap: 7px;
+  letter-spacing: -0.075em;
+  padding-bottom: 5px;
+}
+.brand img {
+  margin-top: 5px;
+}
+.location {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+  min-height: 30px;
+}
+.location i[class] {
+  color: var(--orange);
+}
+.location i:last-child {
+  font-size: 16px;
+}
+.nav button {
+  white-space: nowrap;
+}
+.search {
+  flex: 1;
+  gap: 11px;
+  padding: 0 16px;
+  border-radius: 13px;
+  min-height: 46px;
+  background: var(--pale);
+  color: var(--muted);
+  min-width: 100px;
+}
+.nav .search {
+  max-width: 480px;
+  margin: auto;
+}
+.search input,
+.ask input {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-weight: 500;
+  color: var(--ink);
+  font-size: 14px;
+  outline: 0;
+}
+.search:focus-within,
+.ask:focus-within {
+  box-shadow: 0 0 0 3px #faba91;
+}
+#avatar {
+  border-radius: 50%;
+  width: 41px;
+  height: 41px;
+  background: #ffede5;
+  color: #b83c19;
+}
+#count {
+  background: var(--orange);
+  font-size: 12px;
+  color: white;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 7px;
+}
+#count:empty {
+  display: none;
+}
+.hero {
+  margin: 26px 0 34px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 26px;
+  background: #ef491e url("/images/feast.png") center/cover;
+  color: white;
+}
+.intro {
+  padding: clamp(30px, 3vw, 44px) 4.3%;
+  width: 55%;
+}
+.kicker {
+  font-size: 14px;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.kicker i[class] {
+  color: #ffefaa;
+}
+h1 {
+  font-size: clamp(44px, 4.25vw, 63px);
+  letter-spacing: -0.057em;
+  line-height: 1.035;
+  margin: 12px 0 24px;
+}
+h1 em {
+  font-family: Georgia, serif;
+  font-weight: normal;
+  color: #ffe9ac;
+  letter-spacing: -0.04em;
+  font-size: 1.09em;
+}
+.ask {
+  padding: 7px 8px 7px 20px;
+  background: white;
+  color: var(--ink);
+  border-radius: 18px;
+  gap: 10px;
+  box-shadow: 0 6px 18px #6a200a1a;
+  max-width: 510px;
+}
+.ask input {
+  font-size: 15px;
+}
+.ask button {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 13px;
+}
+.ask button:last-child {
+  background: var(--ink);
+  color: white;
+}
+.ask button:hover {
+  color: var(--orange);
+}
+.ideas {
+  gap: 8px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.ideas button {
+  font-size: 12px;
+  color: white;
+  min-height: 30px;
+  border: 1px solid #ffffff80;
+  background: #9f270e24;
+  border-radius: 20px;
+  padding: 5px 12px;
+}
+.ideas button:hover {
+  background: #7d220b66;
+}
+.categories {
+  justify-content: space-between;
+  gap: 18px;
+  overflow: auto;
+  padding: 20px 3px 8px;
+  scrollbar-width: thin;
+}
+.categories button {
+  flex: 0 0 clamp(88px, 9vw, 118px);
+  flex-direction: column;
+  gap: 11px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.circle {
+  display: block;
+  width: clamp(76px, 7.7vw, 101px);
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 4px 8px #4c2c1512;
+}
+.photo {
+  transition: transform 0.35s ease;
+}
+.categories button:hover .photo,
+.card:hover .photo {
+  transform: scale(1.06);
+}
+#browse {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+  padding-top: 30px;
+  scroll-margin-top: 98px;
+}
+#kitchen-count {
+  margin-top: 5px;
+  font-size: 14px;
+  color: #665e56;
+}
+#saved-cart-note {
+  background: #fff5ec;
+  color: #67381d;
+  padding: 14px 18px;
+  border-radius: 14px;
+}
+.section-title {
+  margin-bottom: 23px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.filters {
+  gap: 9px;
+  max-width: 100%;
+  overflow: auto;
+}
+.chip {
+  flex-shrink: 0;
+  font-size: 13px;
+  border: 1px solid #dedbd8;
+  border-radius: 40px;
+  padding: 9px 15px;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.chip i[class^="icon"] {
+  font-size: 16px;
+}
+.chip.on {
+  color: var(--accent);
+  border-color: #f8a58c;
+  background: #fff0e9;
+}
+#cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px 22px;
+}
+.card {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+  min-width: 0;
+  border-radius: 19px 19px 0 0;
+}
+.cover,
+.menu-hero {
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.63;
+  background: #f6eee5;
+  border-radius: 19px;
+}
+.eta {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  gap: 5px;
+}
+.eta i[class] {
+  font-size: 14px;
+}
+.closed .cover {
+  filter: grayscale(1);
+}
+.card-copy {
+  padding: 13px 3px 1px;
+}
+.card strong {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rating {
+  font-size: 12px;
+  padding: 3px 7px;
+  color: white;
+  background: var(--green);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.card p {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 4px;
+  font-weight: 500;
+}
+.card p span {
+  margin: 0 4px;
+}
+.card .price {
+  font-size: 13px;
+  color: #403c38;
+  font-weight: 700;
+}
+#dock {
+  position: fixed;
+  bottom: 24px;
+  right: 3%;
+  gap: 8px;
+  z-index: 4;
+}
+#dock button {
+  color: white;
+  border-radius: 100px;
+  padding: 14px 21px;
+  box-shadow: 0 8px 24px #44120638;
+}
+.genie {
+  background: var(--ink);
+}
+.genie i {
+  color: #ffbc8d;
+}
+.mini-cart {
+  background: var(--orange);
+}
+footer.wrap {
+  margin-top: 50px;
+  padding: 28px 0 110px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#search-count[hidden] {
+  display: none;
+}
+#search-count {
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 36px;
+}
+#title:focus-visible {
+  outline-offset: 4px;
+  border-radius: 4px;
+}
