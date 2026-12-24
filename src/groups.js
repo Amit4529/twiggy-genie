@@ -21,22 +21,30 @@ export function invite(db, id, close = false) {
   db.prepare("DELETE FROM previews WHERE owner=?").run(id);
   return { code: close ? null : code };
 }
-export function shared(db, guest, code, addition) {
+export function shared(db, guest, code, addition, summaryOnly = false) {
   return atomic(db, () => {
     const owner = db
       .prepare("SELECT id FROM users WHERE invite=? AND invite_expires>?")
       .get(digest(code), Date.now());
     check(owner, "INVITE", "This group link has closed.", 404);
     const u = user(db, owner.id);
-    const r = summarize(db, u).restaurant;
+    const initial = summarize(db, u);
+    const r = initial.restaurant;
     check(r, "EMPTY", "The host has cleared this cart.");
+    if (summaryOnly)
+      return {
+        revision: initial.revision,
+        total: initial.total,
+        restaurant: { name: r.name },
+        items: initial.items.map(({ name, quantity }) => ({ name, quantity })),
+      };
     const p = user(db, guest).profile;
     if (addition) {
       const item = dish(db, addition.dish_id, u.profile);
       allow(item, p);
       change(db, u, addition);
     }
-    const cart = summarize(db, user(db, owner.id));
+    const cart = addition ? summarize(db, user(db, owner.id)) : initial;
     const dishes = menu(db, r.id, u.profile).dishes.filter((d) => {
       try {
         allow(d, p);
