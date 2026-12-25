@@ -53,7 +53,6 @@ jobs:
             web/*
             data/dishes.json
             data/restaurants.json
-            data/intents.json
           exclude: |
             .env*
             */.env*

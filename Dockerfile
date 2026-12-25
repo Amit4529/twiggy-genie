@@ -12,7 +12,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY --chown=node:node src ./src
-COPY --chown=node:node data ./data
+COPY --chown=node:node data/restaurants.json data/dishes.json ./data/
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=7860
 EXPOSE 7860
 USER node

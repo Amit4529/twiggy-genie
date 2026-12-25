@@ -90,6 +90,7 @@ try {
   };
   let base = await address();
   assert.equal(docker("exec", web, "whoami"), "node");
+  docker("exec", web, "test", "!", "-f", "/app/data/intents.json");
   assert.equal((await fetch(base + "/live")).status, 200);
   const html = await (await fetch(base)).text();
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
