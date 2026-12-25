@@ -1,0 +1,63 @@
+name: Deploy Twiggy to Hugging Face
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: twiggy-space
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate destination
+        env:
+          SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          if [[ ! "$SPACE_ID" =~ ^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$ ]]; then
+            echo "::error::Set HF_SPACE_ID to the Hugging Face owner/space-name in repository variables."
+            exit 1
+          fi
+      - name: Upload only the files needed by Docker
+        uses: huggingface/hub-sync@0a256d5f9129c1073dcd6ed93daf1a501cf98462 # v0.4.0
+        with:
+          github_repo_id: ${{ github.repository }}
+          huggingface_repo_id: ${{ vars.HF_SPACE_ID }}
+          repo_type: space
+          space_sdk: docker
+          trusted_publishing: "true"
+          # Preserve the existing Space's Docker metadata and description.
+          delete_removed: "false"
+          include: |
+            Dockerfile
+            .dockerignore
+            package.json
+            package-lock.json
+            vite.config.js
+            src/*
+            web/*
+            data/dishes.json
+            data/restaurants.json
+            data/intents.json
+          exclude: |
+            .env*
+            */.env*
+            *.sqlite*
+            *.pem
+            *.key
+            *.log
