@@ -1,37 +1,29 @@
-.engine {
-  font-size: 12px;
-  margin-left: 6px;
-  letter-spacing: normal;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-weight: 650;
-  color: var(--muted);
-  padding: 5px 9px;
-  background: var(--pale);
-  border-radius: 20px;
+.genie-mark {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: inline-block;
   vertical-align: middle;
+  background: url("../images/genie.svg") center / contain no-repeat;
 }
-.engine::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  background: currentColor;
-  border-radius: 50%;
+.top .genie-mark {
+  width: 33px;
+  height: 33px;
+  margin-right: 4px;
 }
-.engine.model,
-.genie-source.model {
-  color: var(--green);
+.kicker .genie-mark {
+  width: 23px;
+  height: 23px;
 }
-.engine.model {
-  background: #e8f9ee;
+.bot .past-choice {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  box-shadow: none;
+  border: 1px solid var(--line);
 }
-.genie-source {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 650;
-  margin-bottom: 6px;
+.bot .past-choice:hover {
+  box-shadow: none;
 }
 .bot .choice {
   gap: 8px;
@@ -43,8 +35,9 @@
   gap: 8px;
 }
 @media (max-width: 430px) {
-  .engine {
-    font-size: 11px;
+  #dock .genie-mark {
+    width: 22px;
+    height: 22px;
   }
   .bot {
     max-width: 100%;

@@ -64,7 +64,7 @@ export function build(db, agent) {
   app.get("/health", async (_, res) => {
     try {
       const row = await db.get(
-        "SELECT version FROM schema_versions WHERE version=1",
+        "SELECT version FROM schema_versions WHERE version=2",
       );
       if (!row) return res.status(503).json({ ok: false });
       res.json({ ok: true });

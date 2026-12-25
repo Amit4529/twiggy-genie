@@ -13,6 +13,8 @@ export function live() {
     refreshing = true;
     try {
       const next = JSON.parse(e.data);
+      if (next.sessionKey && next.sessionKey !== state.me.sessionKey)
+        return location.reload();
       if (next.review !== prior?.review) {
         showReview(next.review);
         if (next.review && prior)

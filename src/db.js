@@ -163,10 +163,19 @@ export async function openDB({
         await db.run(schemaSQL);
         await initialize(db);
         await db.run("INSERT INTO schema_versions(version) VALUES(1)");
-      } else if (version !== 1 || initialize !== seedCatalogue)
+      } else if (![1, 2].includes(version) || initialize !== seedCatalogue)
         throw new Error(
           "Target already initialized or unsupported schema version. Import requires a fresh target.",
         );
+      if (version === null || version === 1) {
+        await db.run(
+          readFileSync(
+            new URL("./migrations/002.sql", import.meta.url),
+            "utf8",
+          ),
+        );
+        await db.run("INSERT INTO schema_versions(version) VALUES(2)");
+      }
     });
     return db;
   } catch (error) {
@@ -178,7 +187,7 @@ export async function openDB({
 export const atomic = (db, fn) => db.transaction(fn);
 export async function user(db, id, lock = false) {
   const row = await db.get(
-    "SELECT id,email,display_name,kind,profile,cart,revision,invite,invite_expires FROM users WHERE id=$1" +
+    "SELECT id,email,display_name,kind,profile,cart,revision,invite,invite_expires,chat_epoch FROM users WHERE id=$1" +
       (lock ? " FOR UPDATE" : ""),
     id,
   );

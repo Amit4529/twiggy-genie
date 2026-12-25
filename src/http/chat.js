@@ -4,9 +4,9 @@ import { connect, callTool } from "../mcp/client.js";
 import { vocabulary } from "../agent/dish.js";
 import { turn } from "../agent/turn.js";
 import { restrict } from "../limits.js";
-import { user } from "../db.js";
+import { atomic, user } from "../db.js";
 import { check, publicError } from "../errors.js";
-import { remember } from "../account-data.js";
+import { remember, previousSearch } from "../account-data.js";
 import { digest } from "../auth.js";
 export function chat(db, provider) {
   const sessions = new Map();
@@ -44,7 +44,23 @@ export function chat(db, provider) {
     });
     res.flushHeaders();
     const send = (obj) => res.write(JSON.stringify(obj) + "\n");
-    let client;
+    let client,
+      saveHistory = false;
+    async function archive(result) {
+      if (!saveHistory) return;
+      saveHistory = false;
+      try {
+        await remember(db, req.uid, text, result, {
+          profileKey: digest(state.profileKey),
+          epoch: state.epoch,
+          search: state.search,
+        });
+      } catch {
+        // An order may have committed already. Keep the authoritative result.
+        result.text += " I couldn’t save this exchange to chat history.";
+        console.error("Chat archive write failed");
+      }
+    }
     try {
       client = await connect(
         "http://127.0.0.1:" + req.socket.localPort + "/mcp",
@@ -56,10 +72,24 @@ export function chat(db, provider) {
       };
       const account = await user(db, req.uid);
       const profileKey = JSON.stringify(account.profile);
-      if (state.profileKey !== profileKey) {
-        state = { busy: true, until: state.until, profileKey };
+      if (
+        state.profileKey !== profileKey ||
+        state.epoch !== account.chat_epoch
+      ) {
+        const search =
+          account.kind === "eval"
+            ? undefined
+            : await previousSearch(db, req.uid, digest(profileKey));
+        state = {
+          busy: true,
+          until: state.until,
+          profileKey,
+          epoch: account.chat_epoch,
+          search,
+        };
         sessions.set(key, state);
       }
+      saveHistory = account.kind !== "eval";
       // A manual preview or a second tab can invalidate a receipt even when
       // the cart revision is identical. Don't show its buttons again.
       if (
@@ -115,8 +145,7 @@ export function chat(db, provider) {
         result.reviewId = state.reviewId = randomUUID();
       else if (browserReview) state.reviewId = null;
       result.engine = engine;
-      if (account.kind === "member")
-        await remember(db, req.uid, text, result.text);
+      await archive(result);
       for (const part of result.text.match(/.{1,22}(?:\s+|$)|\S+\s*/g) ?? []) {
         send({ delta: part });
         if (process.env.STREAM_DELAY !== "0")
@@ -125,16 +154,16 @@ export function chat(db, provider) {
       send({ result });
     } catch (error) {
       const issue = publicError(error);
-      send({
-        result: {
-          kind: "error",
-          text: issue.message,
-          code: issue.code,
-          ...(["CHANGED", "CONFIRMATION"].includes(issue.code)
-            ? { prompts: ["Review cart"] }
-            : {}),
-        },
-      });
+      const result = {
+        kind: "error",
+        text: issue.message,
+        code: issue.code,
+        ...(["CHANGED", "CONFIRMATION"].includes(issue.code)
+          ? { prompts: ["Review cart"] }
+          : {}),
+      };
+      await archive(result);
+      send({ result });
     } finally {
       state.busy = false;
       res.end();
@@ -163,7 +192,13 @@ export function chat(db, provider) {
         );
       sessions.delete(key);
     }
-    await db.run("DELETE FROM conversation WHERE owner=$1", req.uid);
+    await atomic(db, async () => {
+      await db.run(
+        "UPDATE users SET chat_epoch=chat_epoch+1 WHERE id=$1",
+        req.uid,
+      );
+      await db.run("DELETE FROM conversation WHERE owner=$1", req.uid);
+    });
     res.json({ ok: true });
   };
   return handler;

@@ -257,8 +257,10 @@ try {
   assert.equal(await p.locator("[data-cancel]").count(), 0);
   await close();
   await ask("my usual");
-  await p.locator(".bot .choice").first().waitFor();
-  assert.match(await p.locator(".bot .choice").first().innerText(), /Dosa/i);
+  const usual = p.locator('.bot button.choice[data-ask="add 1"]');
+  await usual.waitFor();
+  assert.match(await usual.innerText(), /Dosa/i);
+  assert.equal(await p.locator(".past-choice[data-ask]").count(), 0);
   await close();
   const info = await p.request.post(h.base + "/api/tools/add_to_cart", {
     data: { dish_id: "D0001" },

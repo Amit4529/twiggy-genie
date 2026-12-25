@@ -7,6 +7,7 @@ import { updateProfile } from "../cart.js";
 import { accountRoutes } from "../account-data.js";
 import { check } from "../errors.js";
 import { authenticateLink } from "../mcp/links.js";
+export const sessionKey = (token) => digest("browser:" + token);
 const cookie = "twiggy_session";
 const options = {
   httpOnly: true,
@@ -99,6 +100,14 @@ export function accounts(app, db) {
         .get("cookie")
         ?.match(/(?:^|;\s*)twiggy_session=([\w-]+)/)?.[1];
     req.uid = await identify(db, req.token);
+    const expected = req.get("X-Twiggy-Session");
+    check(
+      !expected || expected === sessionKey(req.token),
+      "SESSION_CHANGED",
+      "Account changed. Reload to continue.",
+      409,
+    );
+    res.set("Cache-Control", "private, no-store");
     next();
   });
   accountRoutes(app, db);
@@ -110,6 +119,7 @@ export function accounts(app, db) {
     const { email, display_name, profile, kind, invite, invite_expires } =
       await user(db, req.uid);
     res.json({
+      sessionKey: sessionKey(req.token),
       email,
       name: display_name,
       profile,

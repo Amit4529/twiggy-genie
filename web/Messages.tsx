@@ -23,24 +23,12 @@ interface Cart {
   address: string;
   revision: number;
 }
-const reasons = {
-  offline: "Local matching",
-  local: "Local matching",
-  groq: "Groq · GPT-OSS 120B",
-  timeout: "Groq timed out · using local matching",
-  unavailable: "Groq unavailable · using local matching",
-  invalid: "Couldn’t verify the AI reply · using local matching",
-  busy: "Genie is busy · using local matching",
-  key: "Groq key rejected · using local matching",
-  limit: "Groq limit reached · using local matching",
-};
 interface Message {
   text: string;
   archived?: boolean;
   retired?: boolean;
   status?: boolean;
   user?: boolean;
-  engine?: keyof typeof reasons;
   tools?: string[];
   prompts?: string[];
   options?: Choice[];
@@ -54,7 +42,6 @@ interface Props {
   busy: boolean;
   total: number;
   revision: number;
-  configured: boolean;
   budget: number;
   city: string;
 }
@@ -84,15 +71,28 @@ function Receipt({ data }: { data: Cart }) {
     </div>
   );
 }
-function Actions({ message: m }: { message: Message }) {
+function Choices({
+  message: m,
+  enabled,
+}: {
+  message: Message;
+  enabled: boolean;
+}) {
+  const Tag = enabled ? "button" : "div";
   return (
     <>
       {m.options?.map((d, i) => (
-        <button key={i} className="choice" data-ask={"add " + (i + 1)}>
+        <Tag
+          key={i}
+          className={enabled ? "choice" : "choice past-choice"}
+          data-ask={enabled ? "add " + (i + 1) : undefined}
+        >
           <span>
             {d.portions && `${d.portions} × `}
             {d.name}
-            {d.requiresReplacement && <small>Review replacement</small>}
+            {enabled && d.requiresReplacement && (
+              <small>Review replacement</small>
+            )}
             <small>
               {d.source} · {d.eta_minutes} min · ★ {d.rating}
             </small>
@@ -103,8 +103,14 @@ function Actions({ message: m }: { message: Message }) {
             </small>
           </span>
           ₹{d.price * (d.portions ?? 1)}
-        </button>
+        </Tag>
       ))}
+    </>
+  );
+}
+function Actions({ message: m }: { message: Message }) {
+  return (
+    <>
       {m.prompts?.map((q) => (
         <button key={q} className="choice" data-ask={q}>
           {q}
@@ -154,13 +160,6 @@ function Bubble({
   return (
     <div className="bot">
       {m.archived && <small>Previous reply</small>}
-      {m.engine && (
-        <small
-          className={"genie-source " + (m.engine === "groq" ? "model" : "")}
-        >
-          {reasons[m.engine]}
-        </small>
-      )}
       {!!m.tools?.length && (
         <details className="trace">
           <summary>
@@ -179,6 +178,7 @@ function Bubble({
             ? "Understanding your request…"
             : "Checking your options…")}
       </p>
+      <Choices message={m} enabled={active && !stale && !m.archived} />
       {m.preview && <Receipt data={m.preview} />}
       {active &&
         !m.archived &&
@@ -200,15 +200,7 @@ function Bubble({
     </div>
   );
 }
-function Messages({
-  messages,
-  busy,
-  total,
-  revision,
-  configured,
-  city,
-  budget,
-}: Props) {
+function Messages({ messages, busy, total, revision, city, budget }: Props) {
   const latest = messages.findLastIndex((entry) => !entry.status);
   if (!messages.length)
     return (
@@ -223,14 +215,7 @@ function Messages({
         >
           Something spicy up to ₹{Math.min(budget, 300)}
         </button>
-        <button
-          className="choice"
-          data-ask={
-            configured
-              ? "I fancy a crisp South Indian crepe. What can I get?"
-              : "Show me dosa"
-          }
-        >
+        <button className="choice" data-ask="Show me dosa">
           A crispy dosa
         </button>
         <button className="choice" data-ask="my usual">

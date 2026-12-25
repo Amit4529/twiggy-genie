@@ -57,10 +57,10 @@ test("An existing SQLite guest survives migration and PostgreSQL price changes p
   );
   assert.equal(
     (await reopened.get("SELECT count(*) n FROM schema_versions")).n,
-    1,
+    2,
   );
 });
-test("A registered diner can return after a restart with their guest cart, favorites, orders and messages", async (t) => {
+test("Signup can copy a guest cart and favorites, while orders and chats stay with their original owner after restart", async (t) => {
   let h;
   t.after(() => h?.close());
   h = await launch(chat);
@@ -75,6 +75,17 @@ test("A registered diner can return after a restart with their guest cart, favor
   await call("me", old, "PUT", profile);
   await call("favorites/R049", old, "PUT");
   await call("tools/add_to_cart", old, "POST", { dish_id: "D1216" });
+  const guestQuote = await (
+    await call("tools/preview_order", old, "POST", {})
+  ).json();
+  const guestOrder = await (
+    await call("tools/place_order", old, "POST", {
+      confirmation_id: guestQuote.confirmation_id,
+    })
+  ).json();
+  assert.ok(guestOrder.order_id);
+  await message(h, old.split("=")[1], "hey genie");
+  await call("tools/add_to_cart", old, "POST", { dish_id: "D1216" });
   const preview = await (
     await call("tools/preview_order", old, "POST", {})
   ).json();
@@ -88,6 +99,20 @@ test("A registered diner can return after a restart with their guest cart, favor
   const account = cookie(joined);
   assert.notEqual(account, old);
   assert.equal((await call("me", old)).status, 401);
+  assert.deepEqual(
+    (await (await call("tools/list_orders", account, "POST", {})).json())
+      .orders,
+    [],
+  );
+  assert.deepEqual(await (await call("conversation", account)).json(), []);
+  assert.equal(
+    (
+      await call("tools/track_order", account, "POST", {
+        order_id: guestOrder.order_id,
+      })
+    ).status,
+    404,
+  );
   assert.equal(
     (
       await call("tools/place_order", account, "POST", {
@@ -116,7 +141,31 @@ test("A registered diner can return after a restart with their guest cart, favor
     (await (await call("tools/view_cart", other, "POST", {})).json()).total,
     0,
   );
-  const member = cookie(await h.post("/api/login", credentials));
+  await call("me", other, "PUT", profile);
+  await call("tools/add_to_cart", other, "POST", { dish_id: "D1216" });
+  const another = await (
+    await call("tools/preview_order", other, "POST", {})
+  ).json();
+  assert.ok(
+    (
+      await call("tools/place_order", other, "POST", {
+        confirmation_id: another.confirmation_id,
+      })
+    ).ok,
+  );
+  const oldPage = await (await call("me", other)).json();
+  const member = cookie(await call("login", other, "POST", credentials));
+  assert.equal((await call("me", other)).status, 401);
+  const stale = await fetch(h.base + "/api/tools/view_cart", {
+    method: "POST",
+    headers: {
+      cookie: member,
+      "X-Twiggy-Session": oldPage.sessionKey,
+      "content-type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(stale.status, 409);
   assert.equal((await (await call("me", member)).json()).profile.budget, 850);
   assert.equal(
     (await (await call("tools/view_cart", member, "POST", {})).json()).items[0]
@@ -128,6 +177,7 @@ test("A registered diner can return after a restart with their guest cart, favor
     await call("tools/list_orders", member, "POST", {})
   ).json();
   assert.equal(orders.orders.length, 1);
+  assert.notEqual(orders.orders[0].order_id, guestOrder.order_id);
   const history = await (await call("conversation", member)).json();
   assert.equal(history.length, 6);
   assert.ok(

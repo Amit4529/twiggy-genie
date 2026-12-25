@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { check } from "./errors.js";
 import { rid } from "./mcp/types.js";
 import { atomic } from "./db.js";
@@ -40,32 +41,79 @@ export function accountRoutes(app, db) {
     res.json(await favorites(db, req.uid));
   });
   app.get("/api/conversation", async (req, res) => {
+    const before = z.coerce
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .parse(req.query.before);
     const rows = await db.all(
-      "SELECT request,response FROM conversation WHERE owner=$1 ORDER BY id DESC LIMIT 20",
+      "SELECT id,request,response,cards FROM conversation WHERE owner=$1 AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT 21",
       req.uid,
+      before ?? null,
     );
-    res.json(
-      rows.reverse().flatMap((row) => [
+    const page = rows
+      .slice(0, 20)
+      .reverse()
+      .flatMap((row) => [
         { user: true, text: row.request, archived: true },
-        { text: row.response, archived: true },
-      ]),
-    );
+        {
+          text: row.response,
+          archived: true,
+          ...(row.cards && { options: JSON.parse(row.cards) }),
+        },
+      ]);
+    if (rows.length > 20) page[0].before = rows[19].id;
+    res.json(page);
   });
 }
-export async function remember(db, id, request, response) {
-  // History is read-only text. No preview IDs, tool arguments or actionable buttons.
+// A search is a read-only starting point. Never revive old selections, tool
+// arguments, decisions, receipt IDs or cart mutations from history.
+export async function previousSearch(db, owner, profileKey) {
+  const row = await db.get(
+    "SELECT search_context,profile_key FROM conversation WHERE owner=$1 ORDER BY id DESC LIMIT 1",
+    owner,
+  );
+  if (row?.profile_key === profileKey && row.search_context)
+    return JSON.parse(row.search_context);
+}
+export async function remember(db, id, request, response, extra = {}) {
+  const cards = response.options?.map(
+    ({
+      name,
+      price,
+      source,
+      eta_minutes,
+      spice_level,
+      rating,
+      allergens,
+      portions,
+    }) => ({
+      name,
+      price,
+      source,
+      eta_minutes,
+      spice_level,
+      rating,
+      allergens,
+      portions,
+    }),
+  );
   await atomic(db, async () => {
+    const { chat_epoch } = await db.get(
+      "SELECT chat_epoch FROM users WHERE id=$1 FOR UPDATE",
+      id,
+    );
+    if (extra.epoch != null && extra.epoch !== chat_epoch) return;
     await db.run(
-      "INSERT INTO conversation(owner,request,response,created_at) VALUES($1,$2,$3,$4)",
+      "INSERT INTO conversation(owner,request,response,created_at,cards,search_context,profile_key) VALUES($1,$2,$3,$4,$5,$6,$7)",
       id,
       request,
-      response,
+      typeof response === "string" ? response : response.text,
       Date.now(),
-    );
-    await db.run(
-      "DELETE FROM conversation WHERE owner=$1 AND id NOT IN (SELECT id FROM conversation WHERE owner=$2 ORDER BY id DESC LIMIT 20)",
-      id,
-      id,
+      cards?.length ? JSON.stringify(cards) : null,
+      extra.search ? JSON.stringify(extra.search) : null,
+      extra.profileKey ?? null,
     );
   });
 }

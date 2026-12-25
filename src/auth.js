@@ -75,45 +75,61 @@ export async function signup(db, body, guestToken) {
   const salt = secret();
   const key = await derive(input.password, salt, 64);
   const hash = salt + "." + key.toString("hex");
-  if (!input.keepGuest) {
-    const token = await create(db, input.profile, "member", input.email, hash);
-    if (input.name)
-      await db.run(
-        "UPDATE users SET display_name=$1 WHERE id=$2",
-        input.name,
-        await identify(db, token),
-      );
-    return token;
-  }
-  // The old session is retired in the same transaction as the upgrade.
-  // Do not accept a user ID, cart or profile from the form for this operation.
   return atomic(db, async () => {
-    const owner = await identify(db, guestToken);
-    check(
-      !(await db.get("SELECT id FROM users WHERE email=$1", input.email)),
-      "EXISTS",
-      "This email already has an account. Please sign in.",
-      409,
-    );
-    const saved = await db.run(
-      "UPDATE users SET kind='member',email=$1,password=$2,display_name=$3,revision=revision+1,invite=NULL WHERE id=$4 AND kind='guest'",
+    const id = randomUUID();
+    const guest = await retireGuest(db, guestToken);
+    if (input.keepGuest)
+      check(
+        guest,
+        "SESSION",
+        "This guest session ended. Reload before creating an account.",
+        409,
+      );
+    // Even an opted-in import only copies the shopping draft and favorites.
+    // Guest orders, chats, approvals and shared links never become member data.
+    const source = input.keepGuest ? guest : null;
+    await db.run(
+      "INSERT INTO users(id,email,password,profile,kind,display_name,cart) VALUES($1,$2,$3,$4,'member',$5,$6)",
+      id,
       input.email,
       hash,
+      source?.profile ?? JSON.stringify(profile.parse(input.profile)),
       input.name ?? null,
-      owner,
+      source?.cart ?? "[]",
     );
-    check(
-      saved.rowCount === 1,
-      "SESSION",
-      "Please sign out before creating another account.",
-      409,
-    );
-    await db.run("DELETE FROM sessions WHERE owner=$1", owner);
-    await db.run("DELETE FROM previews WHERE owner=$1", owner);
-    return issue(db, owner, "member");
+    if (source) {
+      await db.run(
+        "INSERT INTO favorites(owner,restaurant_id,saved_at) SELECT $1,restaurant_id,saved_at FROM favorites WHERE owner=$2",
+        id,
+        source.id,
+      );
+      await db.run(
+        "INSERT INTO order_limits(owner,city,constraints_json) SELECT $1,city,constraints_json FROM order_limits WHERE owner=$2 AND city=$3",
+        id,
+        source.id,
+        JSON.parse(source.profile).city,
+      );
+    }
+    return issue(db, id, "member");
   });
 }
-export async function login(db, body) {
+async function retireGuest(db, token) {
+  if (!token) return;
+  const guest = await db.get(
+    "SELECT u.id,u.profile,u.cart FROM users u JOIN sessions s ON s.owner=u.id WHERE s.hash=$1 AND s.expires>$2 AND u.kind='guest' FOR UPDATE OF u,s",
+    digest(token),
+    Date.now(),
+  );
+  if (!guest) return;
+  await db.run("DELETE FROM sessions WHERE owner=$1", guest.id);
+  await db.run("DELETE FROM previews WHERE owner=$1", guest.id);
+  await db.run(
+    "UPDATE users SET invite=NULL,invite_expires=NULL WHERE id=$1",
+    guest.id,
+  );
+  return guest;
+}
+export async function login(db, body, guestToken) {
   const input = credentials.parse(body);
   const row = await db.get(
     "SELECT id,password FROM users WHERE email=$1",
@@ -127,5 +143,8 @@ export async function login(db, body) {
     "Check your email and password.",
     401,
   );
-  return issue(db, row.id, "member");
+  return atomic(db, async () => {
+    await retireGuest(db, guestToken);
+    return issue(db, row.id, "member");
+  });
 }

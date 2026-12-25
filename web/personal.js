@@ -2,11 +2,10 @@ import { $, api, tool, icon, state, esc, notice } from "./core.js";
 import { photo } from "./photos.js";
 import { sync } from "./checkout.js";
 export async function loadAccount() {
-  const [me, favorites] = await Promise.all([api("me"), api("favorites")]);
-  state.me = me;
-  state.favorites = favorites;
+  const me = (state.me = await api("me"));
+  state.favorites = await api("favorites");
   // Publish the signed-in header only once its real cart and history are ready.
-  if (me.kind === "member") state.chat = await api("conversation");
+  state.chat = await api("conversation");
   await sync();
   $("#city").textContent = me.profile.city;
   if (me.kind === "member") {
@@ -15,7 +14,7 @@ export async function loadAccount() {
     el.dataset.action = "profile";
     el.setAttribute("aria-label", "Account and preferences for " + first);
     el.innerHTML = `<b>${esc(first[0].toUpperCase())}</b><span>${esc(first)}</span>${icon("chevron-down")}`;
-    $(".kicker").innerHTML = icon("sparkles") + " Welcome back, " + esc(first);
+    $(".kicker").innerHTML = icon("genie") + " Welcome back, " + esc(first);
   }
   const cap = Math.min(me.profile.budget, 300);
   $(".ideas").innerHTML =
@@ -55,6 +54,6 @@ export async function toggleSaved(id) {
       ? "Removed from saved restaurants"
       : state.me.email
         ? "Saved to your account"
-        : "Saved for this visit. Create an account to keep it.",
+        : "Saved for this visit. You can copy it at signup.",
   );
 }

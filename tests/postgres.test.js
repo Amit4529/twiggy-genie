@@ -59,6 +59,33 @@ test("Two pools share one schema installation and serialize simultaneous cart ed
   assert.equal((await second.get("SELECT count(*) n FROM orders")).n, 1);
   assert.equal((await commerce(first, user, "view_cart", {})).total, 0);
 });
+test("A version 1 database keeps ownership and history during the chat and connection upgrade", async (t) => {
+  const first = await testDB();
+  const schema = first.schema;
+  const token = await create(first, { city: "Pune", diet: "veg" });
+  const id = await identify(first, token);
+  await first.run(
+    "INSERT INTO conversation(owner,request,response,created_at) VALUES($1,'hello','welcome',1)",
+    id,
+  );
+  // Simulate the previous schema inside this disposable test only.
+  await first.run(`ALTER TABLE conversation DROP COLUMN cards,DROP COLUMN profile_key,DROP COLUMN search_context;
+    ALTER TABLE assistant_links DROP COLUMN client_checkout;
+    ALTER TABLE users DROP COLUMN chat_epoch;
+    DELETE FROM schema_versions WHERE version=2`);
+  await first.close(true);
+  const db = await testDB(schema);
+  t.after(() => db.close());
+  assert.equal(await identify(db, token), id);
+  assert.deepEqual(
+    await db.get("SELECT response,cards FROM conversation WHERE owner=$1", id),
+    { response: "welcome", cards: null },
+  );
+  assert.equal(
+    (await db.get("SELECT max(version) v FROM schema_versions")).v,
+    2,
+  );
+});
 test("A failed migration is rolled back. A new attempt and pooled reads still work", async (t) => {
   const schema = "test_" + randomUUID().replaceAll("-", "");
   await assert.rejects(

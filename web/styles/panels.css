@@ -42,9 +42,6 @@ dialog::backdrop {
   font-size: 23px;
   overflow-wrap: anywhere;
 }
-.top i.icon-sparkles {
-  color: var(--orange);
-}
 .body {
   flex: 1;
   overflow-y: auto;
@@ -204,7 +201,8 @@ legend {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-.checks label {
+.checks label,
+#auth-form label.row {
   display: flex;
   align-items: center;
   font-weight: 500;

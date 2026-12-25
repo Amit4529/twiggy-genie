@@ -26,7 +26,7 @@ export async function sync() {
     $("#count").textContent = "!";
     $("#dock").innerHTML =
       button("Review unavailable cart", "cart", "mini-cart") +
-      button(icon("sparkles") + " Genie", "chat", "genie");
+      button(icon("genie") + " Genie", "chat", "genie");
     return;
   }
   applyCart(cart);
@@ -53,7 +53,7 @@ export function applyCart(cart) {
           "cart",
           "mini-cart",
         )
-      : "") + button(icon("sparkles") + " Genie", "chat", "genie");
+      : "") + button(icon("genie") + " Genie", "chat", "genie");
 }
 export function summary(cart, edit = false) {
   return `<div class="receipt"><h3>${esc(cart.restaurant.name)}</h3>${cart.items.map((i) => `<div class="line"><span>${esc(i.name)}<small>₹${i.price} × ${i.quantity}</small></span>${edit ? stepper(i, i.quantity) : ""}<b>₹${i.quantity * i.price}</b></div>`).join("")}<div class="row total"><strong>Total</strong><strong>₹${cart.total}</strong></div><p>${icon("clock-3")} ${cart.eta_minutes} minutes · ${esc(cart.address || state.me.profile.address)}</p></div>`;

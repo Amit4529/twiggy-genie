@@ -347,9 +347,6 @@ p.privacy {
     gap: 5px;
     font-size: 13px;
   }
-  #dock .genie i {
-    font-size: 17px;
-  }
   #dock .mini-cart {
     position: fixed;
     right: 4%;
@@ -376,9 +373,6 @@ p.privacy {
     width: 42px;
     font-size: 0;
     gap: 0;
-  }
-  #dock .genie i {
-    font-size: 21px;
   }
   #search-form {
     width: calc(100% - 50px);

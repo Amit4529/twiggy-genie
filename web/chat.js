@@ -1,43 +1,60 @@
 import { discover } from "./discovery.js";
-import { state, $, icon, panel, button, notice } from "./core.js";
+import {
+  state,
+  $,
+  icon,
+  panel,
+  button,
+  notice,
+  jsonHeaders,
+  api,
+} from "./core.js";
 import { sync } from "./checkout.js";
 import { speak, stopListening } from "./voice.js";
 import { renderMessages } from "./Messages.tsx";
-function engine() {
-  if (state.ai?.unavailable)
-    return '<span class="engine">Status unavailable</span>';
-  return state.ai?.configured
-    ? '<span class="engine model" title="Natural language requests can use Groq. Cart and checkout are checked locally.">Groq enabled</span>'
-    : '<span class="engine" title="No Groq key configured">Local mode</span>';
+export async function olderMessages() {
+  const first = state.chat[0];
+  if (!first?.before || state.busy) return;
+  const page = await api("conversation?before=" + first.before);
+  if (state.chat[0] !== first) return;
+  delete first.before;
+  state.chat.unshift(...page);
+  if (state.view === "chat") {
+    const body = $(".body");
+    const offset = body.scrollHeight - body.scrollTop;
+    chat();
+    $(".body").scrollTop = $(".body").scrollHeight - offset;
+  }
 }
 export function chat() {
   const draft = $("#chat-form input")?.value ?? "";
   panel(
     "chat",
-    icon("sparkles") + " Genie " + engine(),
-    `${state.me.email ? `<div class="history-label">${icon("history")} Recent messages ${button("Clear history", "clearHistory", "text-link")}</div>` : ""}<div class="messages" role="log" aria-label="Conversation with Genie" aria-live="polite"></div>`,
+    icon("genie") + " Genie",
+    `<div class="history-label">${state.chat[0]?.before ? button("Earlier messages", "olderMessages", "text-link") : icon("history") + (state.me.email ? " Recent messages" : " Guest chat")} ${button("Clear history", "clearHistory", "text-link")}</div><div class="messages" role="log" aria-label="Conversation with Genie" aria-live="polite"></div>`,
     `<div class="row">${button("Cart · ₹" + state.cart.total, "cart", "text-link")}${button(icon(state.sound ? "volume-2" : "volume-x") + (state.sound ? " Audio on" : " Read aloud"), "sound", "text-link")}</div><form class="ask" id="chat-form"><input aria-label="Message Genie" name="text" maxlength="1000" autocomplete="off" placeholder="Tell me what you’d like…" required><button type="button" data-action="mic" aria-label="Order by voice">${icon("mic")}</button><button aria-label="Send">${icon("arrow-up")}</button></form>`,
   );
   $("#chat-form input").value = draft;
   for (const b of document.querySelectorAll("#chat-form button"))
     b.disabled = state.busy;
-  paint();
+  paint(true);
   if (!state.busy) $("#chat-form input").focus();
 }
-export function paint() {
+export function paint(forceScroll = false) {
   if (state.view !== "chat") return;
   const link = $('.foot [data-action="cart"]');
   if (link) link.textContent = "Cart · ₹" + state.cart.total;
+  const body = $(".body");
+  const atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
   renderMessages($(".messages"), {
     messages: state.chat,
     busy: state.busy,
     total: state.cart.total,
     revision: state.cart.revision,
-    configured: !!state.ai?.configured,
     city: state.me.profile.city,
     budget: state.me.profile.budget,
   });
-  $(".body").scrollTop = $(".body").scrollHeight;
+  if (forceScroll || atEnd) body.scrollTop = body.scrollHeight;
 }
 window.addEventListener("resize", () => {
   if (state.view === "chat")
@@ -53,7 +70,7 @@ const conversationId = globalThis.crypto?.randomUUID?.();
 document.addEventListener("twiggy:view", ({ detail }) => {
   if (detail.previous !== "chat") return;
   const last = state.chat.findLast((m) => !m.status);
-  if (last) last.retired = true;
+  if (last && !last.options?.length) last.retired = true;
 });
 function visibleReview() {
   if (state.view !== "chat" || document.hidden) return null;
@@ -87,7 +104,7 @@ export async function send(text) {
     const res = await fetch("/api/chat", {
       method: "POST",
       signal: AbortSignal.timeout(45000),
-      headers: { "Content-Type": "application/json" },
+      headers: jsonHeaders(),
       body: JSON.stringify({ text, conversationId, reviewId }),
     });
     if (!res.ok) throw Error((await res.json()).message);
@@ -100,10 +117,7 @@ export async function send(text) {
       buffer = rows.pop();
       for (const line of rows) {
         const ev = JSON.parse(line);
-        if (ev.thinking) {
-          current.thinking = true;
-          state.ai = { configured: true };
-        }
+        if (ev.thinking) current.thinking = true;
         if (ev.tool) current.tools.push(ev.tool);
         if (ev.delta) current.text += ev.delta;
         if (ev.result) Object.assign(current, ev.result);
@@ -143,7 +157,13 @@ export async function send(text) {
     try {
       await sync();
     } finally {
-      if (state.view === "chat") chat();
+      if (state.view === "chat") {
+        for (const button of document.querySelectorAll("#chat-form button"))
+          button.disabled = state.busy;
+        paint();
+        if (!state.busy && document.activeElement === $("#panel"))
+          $("#chat-form input").focus({ preventScroll: true });
+      }
     }
   }
 }

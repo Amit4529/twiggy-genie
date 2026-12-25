@@ -25,7 +25,7 @@ import {
   openMenu,
   toggleMenuFilters,
 } from "./menu.js";
-import { chat, send } from "./chat.js";
+import { chat, send, olderMessages } from "./chat.js";
 import { listen } from "./voice.js";
 import { invite, group } from "./group.js";
 import { loadAccount, toggleSaved, personal } from "./personal.js";
@@ -59,14 +59,6 @@ async function boot() {
   }
   setReady(true);
   await assistantRoute();
-  api("genie")
-    .then((ai) => {
-      state.ai = ai;
-      if (state.view === "chat" && !state.busy) chat();
-    })
-    .catch(() => {
-      state.ai = { unavailable: true };
-    });
   personal().catch(() => {
     $("#personal").innerHTML = button("Reload recent orders", "recent", "chip");
   });
@@ -87,6 +79,9 @@ const accounts =
   typeof BroadcastChannel !== "undefined"
     ? new BroadcastChannel("twiggy-account")
     : null;
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
 if (accounts) accounts.onmessage = () => location.reload();
 function changed() {
   accounts?.postMessage("changed");
@@ -184,6 +179,7 @@ const actions = {
     state.savedOnly = !state.savedOnly;
     return discover();
   },
+  olderMessages,
   clearHistory: async () => {
     if (state.busy) return;
     await api("conversation", null, "DELETE");
@@ -381,7 +377,7 @@ async function submit(form, next) {
     if (form.dataset.pending) return;
     if (state.view === "signup") {
       values.profile = state.me.profile;
-      values.keepGuest = true;
+      values.keepGuest = data.has("keepGuest");
     }
     const error = form.querySelector("#auth-error");
     const submitButton = form.querySelector(".primary");

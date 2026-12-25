@@ -47,6 +47,8 @@ try {
   await screenshot(p, "login");
   await p.locator("[data-action=signup]").click();
   await screenshot(p, "registration");
+  assert.equal(await p.locator("[name=keepGuest]").isChecked(), false);
+  await p.locator("[name=keepGuest]").check();
   await p.locator("#auth-form [name=name]").fill("Riya");
   // Delay the cart read to catch a signed-in header displaying a placeholder.
   await p.route(
@@ -120,7 +122,7 @@ try {
   await phone.getByText("hey jenny").waitFor({ state: "detached" });
   assert.deepEqual(failures, []);
   console.log(
-    "Guest upgrade, member sign-in, live cart switch, logout isolation, incorrect password, saved restaurants and cross-device history passed.",
+    "Opt-in guest cart copy, member sign-in, live cart switch, logout isolation, incorrect password, saved restaurants and cross-device history passed.",
   );
 } finally {
   await browser.close();

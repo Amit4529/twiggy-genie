@@ -5,6 +5,7 @@ import { commerce } from "../commerce.js";
 import { invite, shared } from "../groups.js";
 import { check } from "../errors.js";
 import { history } from "../lifecycle.js";
+import { sessionKey } from "./accounts.js";
 import { identify, digest } from "../auth.js";
 import { user } from "../db.js";
 import { pendingReview } from "../mcp/links.js";
@@ -61,6 +62,7 @@ export function routes(app, db) {
         const review =
           account.kind === "member" && (await pendingReview(db, req.uid));
         const changes = JSON.stringify({
+          sessionKey: sessionKey(req.token),
           review: review && !review.approved ? review.ticket : null,
           profileVersion: digest(JSON.stringify(account.profile)),
           revision: account.revision,

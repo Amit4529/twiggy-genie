@@ -141,9 +141,6 @@
   .kicker {
     font-size: 12px;
   }
-  .kicker i[class] {
-    font-size: 16px;
-  }
   h1 {
     font-size: clamp(30px, 8.3vw, 41px);
     margin: 12px 0 24px;

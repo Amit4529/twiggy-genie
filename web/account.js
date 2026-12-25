@@ -51,7 +51,7 @@ export function protectProfile(next) {
 export function auth(mode) {
   const register = mode === "signup";
   const accountNote = register
-    ? "Keep your cart, saved restaurants and preferences. Your account will remember your last 20 messages to Genie and its replies."
+    ? "Your delivery preferences will be used for the new account. Guest orders and chats stay separate."
     : "Sign in to see your saved restaurants, orders and cart on this device.";
   panel(
     mode,
@@ -63,11 +63,12 @@ export function auth(mode) {
  ${register ? '<label>First name<input name="name" required maxlength="50" autocomplete="given-name" placeholder="Your first name"></label>' : ""}
  <label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
  <label>Password<span class="password"><input type="password" name="password" minlength="10" maxlength="128" required placeholder="10 characters or more" autocomplete="${register ? "new-password" : "current-password"}"><button type="button" aria-label="Show password" data-action="reveal">${icon("eye")}</button></span></label>
+ ${register ? '<label class="row"><input type="checkbox" name="keepGuest"> Copy my current guest cart and saved restaurants</label>' : ""}
  <div id="auth-error" role="alert"></div>
  <button class="primary">${register ? "Create account" : "Sign in"} ${icon("arrow-right")}</button>
  </form>
  ${button("Continue as guest", "close", "secondary")}
- <p class="privacy">${icon("lock-keyhole")} ${register ? "Use a unique password for this local demo." : "Signing in opens your account cart. Guest items stay separate."}</p>`,
+ <p class="privacy">${icon("lock-keyhole")} ${register ? "Use a unique password for Twiggy." : "Signing in opens your account cart. Guest items stay separate."}</p>`,
   );
 }
 export function filters() {

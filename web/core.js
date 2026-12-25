@@ -7,7 +7,10 @@ export const esc = (s) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-export const icon = (name) => `<i class="icon-${name}" aria-hidden="true"></i>`;
+export const icon = (name) =>
+  name === "genie"
+    ? '<span class="genie-mark" aria-hidden="true"></span>'
+    : `<i class="icon-${name}" aria-hidden="true"></i>`;
 export const state = {
   cart: { items: [], total: 0 },
   filters: {},
@@ -17,14 +20,21 @@ export const state = {
   options: {},
   orders: [],
 };
+export function jsonHeaders() {
+  return {
+    "content-type": "application/json",
+    ...(state.me?.sessionKey && { "X-Twiggy-Session": state.me.sessionKey }),
+  };
+}
 export async function api(path, body, method = body ? "POST" : "GET", signal) {
   const res = await fetch("/api/" + path, {
     method,
     signal: signal ?? AbortSignal.timeout(20000),
-    headers: { "content-type": "application/json" },
+    headers: jsonHeaders(),
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => null);
+  if (data?.code === "SESSION_CHANGED") location.reload();
   if (!res.ok || data == null)
     throw Object.assign(
       new Error(data?.message ?? "Service unavailable. Please try again."),

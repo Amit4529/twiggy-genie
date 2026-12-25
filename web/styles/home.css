@@ -112,9 +112,6 @@
   font-weight: 800;
   letter-spacing: 0.02em;
 }
-.kicker i[class] {
-  color: #ffefaa;
-}
 h1 {
   font-size: clamp(44px, 4.25vw, 63px);
   letter-spacing: -0.057em;
@@ -327,9 +324,6 @@ h1 em {
 }
 .genie {
   background: var(--ink);
-}
-.genie i {
-  color: #ffbc8d;
 }
 .mini-cart {
   background: var(--orange);

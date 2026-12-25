@@ -213,7 +213,7 @@ test("Reject malformed evaluation profiles, out-of-range filters, unknown tools 
   assert.equal((await post("/mcp", {}, token)).status, 401);
 });
 
-test("Memory is bounded to 20 exchanges, is user-specific and can be cleared", async (t) => {
+test("Memory pages in batches of 20 exchanges, is user-specific and can be cleared", async (t) => {
   const h = await launch(chat);
   t.after(h.close);
   const a = await h.issue(),
@@ -235,6 +235,14 @@ test("Memory is bounded to 20 exchanges, is user-specific and can be cleared", a
   const rows = await read(a);
   assert.equal(rows.length, 40);
   assert.equal(rows[0].text, "request 5");
+  const older = await (
+    await fetch(h.base + "/api/conversation?before=" + rows[0].before, {
+      headers: { Authorization: "Bearer " + a },
+    })
+  ).json();
+  assert.equal(older.length, 10);
+  assert.equal(older[0].text, "request 0");
+  assert.equal(older.at(-1).text, "response 4");
   assert.equal(rows.at(-1).text, "response 24");
   assert.deepEqual(await read(b), []);
   await read(a, "DELETE");
