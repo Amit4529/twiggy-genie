@@ -169,6 +169,7 @@ export async function search(db, p, f = {}) {
           (!f.diet || suitable(d, f.diet)) &&
           (!f.veg_type || f.veg_type === d.veg_type) &&
           d.id !== f.exclude_dish_id &&
+          !f.exclude_dish_ids?.includes(d.id) &&
           (!f.dish_only || matchesDish(d.name, f.query)) &&
           (!f.veg || suitable(d, "veg")) &&
           !d.allergens.some((a) => f.exclude_allergens?.includes(a)) &&

@@ -5,7 +5,11 @@ export function blockedSearch(state, plan, p, cart, g) {
   const correction = g.suggested_restaurant;
   if (correction) prompts.push("Show menu at " + correction.name);
   if (g.code === "NOT_LISTED" && q.minimum_total && q.shortfall === 0)
-    prompts.push("Show alternatives");
+    prompts.push(
+      plan.filters.cuisine && !plan.filters.query
+        ? "Show other cuisines"
+        : "Show alternatives",
+    );
   if (q.shortfall && q.affordable_portions)
     prompts.push(
       (g.alternative ? "Show alternatives for " : "Try ") +
@@ -72,10 +76,14 @@ export function resumeSearch(plan, prior, p, vocab, active) {
   const settled =
     /^(?:yes|yes please|sure|ok)$/.test(s) && prior.prompts?.length === 1;
   const choice =
-    settled && ["Show alternatives", "Try again"].includes(prior.prompts[0])
+    settled &&
+    ["Show alternatives", "Show other cuisines", "Try again"].includes(
+      prior.prompts[0],
+    )
       ? prior.prompts[0].toLowerCase()
       : s;
-  const other = choice.match(
+  const broaden = choice === "show other cuisines";
+  const other = (broaden ? "show alternatives" : choice).match(
     /^(?:show (?:me )?|find |suggest )?(chicken )?(?:alternatives|other dishes|other options|something else)(?: for (\d{1,2}) portions?| up to (\d{1,7}))?$/,
   );
   const retry = choice.match(
@@ -84,7 +92,7 @@ export function resumeSearch(plan, prior, p, vocab, active) {
   if (!menu && !other && !retry) return;
   const f = { ...search.filters };
   if (other) {
-    delete f.cuisine;
+    if (broaden) delete f.cuisine;
     delete f.query;
     if (other[1]) f.query = "chicken";
   }

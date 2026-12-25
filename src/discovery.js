@@ -144,7 +144,11 @@ export async function discover(db, u, args) {
     const target =
       [f.cuisine, f.query].filter(Boolean).join(" ") || "that selection";
     const why = `No listing for ${target} ${where}. A higher budget alone won’t make it available.`;
-    const alt = await cheapest({ ...f, query: undefined, cuisine: undefined });
+    const alt = await cheapest({
+      ...f,
+      query: undefined,
+      cuisine: f.query ? f.cuisine : undefined,
+    });
     if (!alt)
       return blocked(
         "NOT_LISTED",
@@ -156,7 +160,9 @@ export async function discover(db, u, args) {
         (q.affordable_portions
           ? ` Up to ${q.affordable_portions} portions fit.`
           : "")
-      : `Other dishes fit the ₹${total} limit for ${portions} portion${portions === 1 ? "" : "s"}. Ask to see alternatives.`;
+      : f.cuisine && !f.query
+        ? `Other cuisines have options within ₹${total}. Would you like to explore other cuisines?`
+        : `Other dishes fit the ₹${total} limit for ${portions} portion${portions === 1 ? "" : "s"}. Ask to see alternatives.`;
     return blocked("NOT_LISTED", why + " " + altText, { alternative: q });
   }
   if (

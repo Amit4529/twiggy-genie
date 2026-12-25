@@ -109,7 +109,7 @@ export async function verifyRecovery(h, token, intent, response, cart) {
     return;
   if (
     !change &&
-    !/^(?:Show (?:chicken )?alternatives(?: for \d+ portions?)?|Show menu at .+)$/.test(
+    !/^(?:Show (?:chicken )?alternatives(?: for \d+ portions?)?|Show other cuisines|Show menu at .+)$/.test(
       command,
     )
   )
@@ -117,8 +117,11 @@ export async function verifyRecovery(h, token, intent, response, cart) {
   const answers = [await message(h, token, command)];
   if (change) {
     cap = Number(change[1]);
-    if (!answers[0].prompts?.includes("Show alternatives")) return;
-    answers.push(await message(h, token, "Show alternatives"));
+    const followUp = /\bdessert\b/i.test(text)
+      ? "Show other cuisines"
+      : "Show alternatives";
+    if (!answers[0].prompts?.includes(followUp)) return;
+    answers.push(await message(h, token, followUp));
   }
   const result = answers.at(-1);
   if (

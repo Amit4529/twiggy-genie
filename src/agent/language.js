@@ -81,6 +81,7 @@ export function normalize(input) {
     )
     .replace(/(\d),(\d)/g, "$1$2")
     .replace(/₹/g, "")
+    .replace(/(\d)(?=rs\b|rupees?\b)/g, "$1 ")
     .replace(/,/g, " and ")
     .replace(
       /\bch(?:ow|ou|au|aw|o)[ -]*m(?:ein|ien|een|in|ain|en|enin|eing)s?\b/g,

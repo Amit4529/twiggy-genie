@@ -6,7 +6,8 @@ import {
 } from "./conversation.js";
 import { budgetCommand, afterBudget } from "./budget.js";
 import { blockedSearch, resumeSearch } from "./recovery.js";
-import { orderAction } from "./orders.js";
+import { relatedRequest, relatedOptions } from "./related.js";
+import { orderAction, trackingQuestion } from "./orders.js";
 import { mergeDraft } from "../limits.js";
 import { quote } from "./quote.js";
 import { parseRequest } from "./language.js";
@@ -343,17 +344,19 @@ export async function turn(
     delete state.search;
     return reply(
       "ordered",
-      "Placed your order for ₹" + result.total + ". I’ll post updates here.",
+      "Placed your order for ₹" +
+        result.total +
+        " at " +
+        result.restaurant.name +
+        " (#" +
+        result.order_id.slice(0, 8) +
+        "). Estimated delivery in " +
+        result.eta_minutes +
+        " min. I’ll post updates here.",
       { order: result },
     );
   }
-  if (
-    /^(?:track\b|where(?:'s| is| are).*order\b|status\b|order status\b|cancel (?:my |the )?(?:last )?order(?: #?[a-f0-9-]+)?$)/.test(
-      s,
-    )
-  ) {
-    return orderAction(s, text, p.city, call);
-  }
+  if (trackingQuestion(s)) return orderAction(s, text, p.city, call);
   const cart = await call("view_cart");
   if (plan.resumed && cart.revision !== prior.revision)
     return ask("Your cart changed. Which dish should I check again?");
@@ -487,17 +490,21 @@ export async function turn(
       plan.negatedDish
     )
       return ask("I’ll leave your cart as it is. What would you like instead?");
-    const guided = await guide({
-      plan,
-      text,
-      cart,
-      state,
-      offered,
-      infer,
-      call,
-      budget: p.budget,
-      city: p.city,
-    });
+    const clarification = relatedRequest(plan, state.search, p, vocab);
+    if (clarification) return ask(clarification);
+    const guided =
+      !plan.related &&
+      (await guide({
+        plan,
+        text,
+        cart,
+        state,
+        offered,
+        infer,
+        call,
+        budget: p.budget,
+        city: p.city,
+      }));
     if (guided) return guided;
   }
   const remembered = switching
@@ -764,6 +771,8 @@ export async function turn(
     return refuse(
       `${plan.named.name} is closed right now. Your cart is unchanged. Try another restaurant in ${p.city}.`,
     );
+  if (plan.related)
+    return relatedOptions(plan, state, cart, constraints, call, p);
   if (/\b(usual|again from last|repeat my|reorder)\b/.test(s)) {
     const past = usual(
       (await call("list_orders", { current_city_only: true })).orders.filter(

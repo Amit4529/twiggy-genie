@@ -19,7 +19,11 @@ export function afterBudget(state, prior, limit, revision, message) {
       text: message + " What would you like to look for?",
     };
   const next =
-    prior.guidance.code === "NOT_LISTED" ? "Show alternatives" : "Try again";
+    prior.guidance.code !== "NOT_LISTED"
+      ? "Try again"
+      : prior.search.filters.cuisine && !prior.search.filters.query
+        ? "Show other cuisines"
+        : "Show alternatives";
   const search = { ...prior.search, limit };
   state.recovery = {
     ...prior,
@@ -33,9 +37,11 @@ export function afterBudget(state, prior, limit, revision, message) {
     text:
       message +
       " " +
-      (next === "Show alternatives"
-        ? "The original item is still unavailable. Would you like to see other dishes?"
-        : "Would you like to repeat the search?"),
+      (next === "Show other cuisines"
+        ? "The requested cuisine is still unavailable. Would you like to explore other cuisines within this limit?"
+        : next === "Show alternatives"
+          ? "The original item is still unavailable. Would you like to see other dishes?"
+          : "Would you like to repeat the search?"),
     prompts: [next],
     revision,
   };

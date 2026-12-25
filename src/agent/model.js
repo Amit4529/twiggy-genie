@@ -133,6 +133,9 @@ function social(d, input) {
   // A greeting or clarifying question cannot report commerce or request credentials.
   if (
     !text ||
+    /\b(?:let me|allow me|please wait|hold on|just a (?:second|moment)|checking|looking (?:it|that) up|one moment|give me a (?:second|moment)|bear with me)\b/i.test(
+      text,
+    ) ||
     (hindi.test(text) &&
       !hindi.test(input) &&
       !/\b(?:in|use|speak) (?:hindi|hinglish)\b/i.test(input)) ||
@@ -489,6 +492,10 @@ export async function guide({
 export function rememberSearch(plan, state, cart) {
   state.optionRevision = cart.revision;
   state.search = {
+    targets: plan.targets,
+    seen: plan.seen ?? [],
+    names: plan.names ?? [],
+    sweetness: plan.sweetness,
     named: plan.named,
     filters: { ...plan.filters },
     quantity: plan.quantity,

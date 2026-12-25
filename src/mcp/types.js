@@ -48,6 +48,7 @@ export const filters = z.strictObject({
   portions: positive.max(99).optional(),
   max_total: price.optional(),
   exclude_dish_id: did.optional(),
+  exclude_dish_ids: z.array(did).max(600).optional(),
   veg_type: z.enum(["veg", "nonveg", "egg"]).optional(),
   cuisine: z.string().max(60).optional(),
   diet: diet.optional(),

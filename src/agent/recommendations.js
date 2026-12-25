@@ -26,6 +26,22 @@ export function showOptions(
     ...(plan.quantity > 1 && { portions: plan.quantity }),
   }));
   state.options = options;
+  if (state.search) {
+    state.search.seen = [
+      ...new Set([...(state.search.seen ?? []), ...options.map((d) => d.id)]),
+    ].slice(-600);
+    state.search.names = [
+      ...new Set([
+        ...(state.search.names ?? []),
+        ...options.map((d) =>
+          d.name
+            .toLowerCase()
+            .replace(/\s*\([^)]*\)/g, "")
+            .trim(),
+        ),
+      ]),
+    ].slice(-600);
+  }
   state.optionQuantity = plan.quantity;
   state.optionLimit = plan.limit;
   state.optionConstraints = constraints;
