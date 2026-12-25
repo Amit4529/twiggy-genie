@@ -14,6 +14,7 @@ export function profile() {
     "Delivery & preferences",
     `<div class="account">${icon("user-round")} ${esc(state.me.name || state.me.email || "Guest session")}${state.me.email ? button("Sign out", "logout", "text-link") : button("Sign in", "login", "text-link")}</div>
  ${state.me.name ? "<p>" + esc(state.me.email) + "</p>" : ""}
+ ${state.me.email ? button(icon("plug") + " Connect AI assistants " + icon("chevron-right"), "assistants", "assistant-entry") : ""}
  <form id="profile-form" class="stack">
  <label>Delivery city<select name="city">${options(Object.keys(state.options.cities), p.city)}</select></label>
  <p id="city-note" aria-live="polite">Each city has its own cart. We’ll recheck items when you return.</p>

@@ -1,0 +1,138 @@
+.assistant-entry,
+.review-callout,
+#assistant-alert button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 15px;
+  background: #fff2e9;
+  border: 1px solid #ffddc7;
+  color: #a73511;
+  border-radius: 15px;
+  margin: 16px 0;
+  text-align: left;
+}
+.assistant-entry i:last-child,
+.client-option i:last-child {
+  margin-left: auto;
+}
+.review-callout {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.connections,
+.connections > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connections .link-section + .link-section {
+  padding-top: 24px;
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.connections h3 {
+  font-size: 18px;
+}
+.client-option,
+.connections .link-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.client-option {
+  justify-content: flex-start;
+}
+.client-option:last-child,
+.connections .link-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.client-option span {
+  display: grid;
+  place-items: center;
+  background: var(--pale);
+  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+}
+.client-option:hover span {
+  background: #fff1e6;
+  color: var(--orange);
+}
+.client-option i:last-child {
+  font-size: 17px;
+  color: var(--muted);
+}
+.connections .link-row {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.connections .link-row > div {
+  min-width: 0;
+  flex: 1;
+}
+.connections .link-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 100%;
+  margin-top: 3px;
+}
+.connections .link-row strong {
+  letter-spacing: -0.02em;
+}
+.connections .access-info,
+.connections code,
+.connections pre {
+  font-size: 13px;
+  background: var(--pale);
+  padding: 14px;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  margin: 0;
+}
+.connections .copy-field {
+  display: flex;
+  gap: 8px;
+}
+.connections .copy-field button {
+  white-space: nowrap;
+  flex: none;
+}
+.connections .copy-field input {
+  flex: 1;
+}
+.connections .copy-field input {
+  font-family: monospace;
+  font-size: 13px;
+  min-width: 0;
+}
+.connections #probe {
+  font-size: 13px;
+  line-height: 1.75;
+}
+.connections #probe:empty {
+  display: none;
+}
+.connections .text-link {
+  font-size: 13px;
+}
+.connections .stack,
+.connections.stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 380px) {
+  .connections .link-row {
+    flex-wrap: wrap;
+  }
+  .connections .link-row > div {
+    min-width: 110px;
+  }
+}

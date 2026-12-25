@@ -3,6 +3,7 @@ import { sync, orders, renderCart } from "./checkout.js";
 import { updateMenuCart } from "./menu.js";
 import { personal } from "./personal.js";
 import { paint } from "./chat.js";
+import { showReview } from "./connections.js";
 export function live() {
   const updates = new EventSource("/api/events");
   let prior;
@@ -12,10 +13,20 @@ export function live() {
     refreshing = true;
     try {
       const next = JSON.parse(e.data);
+      if (next.review !== prior?.review) {
+        showReview(next.review);
+        if (next.review && prior)
+          notice(
+            "An assistant requested checkout. Review it in AI assistants.",
+          );
+      }
       if (
         next.profileVersion &&
         next.profileVersion !== state.me.profileVersion
       ) {
+        while (state.busy)
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        if (next.profileVersion === state.me.profileVersion) return;
         location.reload();
         return;
       }

@@ -30,6 +30,12 @@ import { listen } from "./voice.js";
 import { invite, group } from "./group.js";
 import { loadAccount, toggleSaved, personal } from "./personal.js";
 import { live } from "./events.js";
+import {
+  assistants,
+  assistantRoute,
+  connectionActions,
+  submitConnection,
+} from "./connections.js";
 
 function setReady(ready) {
   state.ready = ready;
@@ -52,6 +58,7 @@ async function boot() {
     return;
   }
   setReady(true);
+  await assistantRoute();
   api("genie")
     .then((ai) => {
       state.ai = ai;
@@ -69,6 +76,7 @@ async function boot() {
   const next = history.state?.afterSave;
   if (next) {
     history.replaceState(null, "");
+    if (state.me.email && next === "assistants") return assistants();
     if (!state.me.email && ["signup", "login"].includes(next))
       return auth(next);
   }
@@ -119,7 +127,7 @@ const actions = {
   discard: () => {
     const next = $("#unsaved").dataset.next;
     $("#unsaved").remove();
-    return actions[next]();
+    return (next === "assistants" ? assistants : actions[next])();
   },
   saveNext: () => {
     const form = $("#profile-form");
@@ -212,10 +220,12 @@ async function click(b) {
   if (!state.ready && d.action !== "retry")
     return notice("Please wait for your profile to load.");
   if (
-    ["signup", "login", "close"].includes(d.action) &&
+    ["signup", "login", "close", "assistants"].includes(d.action) &&
     protectProfile(d.action)
   )
     return;
+  if (Object.hasOwn(connectionActions, d.action))
+    return connectionActions[d.action](b);
   if (d.action) return actions[d.action]();
   if (d.ask) return send(d.ask);
   if (d.save) {
@@ -269,6 +279,9 @@ document.addEventListener("click", (e) => {
     else b.disabled = true;
     click(b)
       .catch(async (err) => {
+        if (err.code === "REVIEW" && state.view === "assistant-review") {
+          await assistants().catch(toastError);
+        }
         if (err.code === "CHANGED" || err.code === "CONFIRMATION") {
           try {
             await sync();
@@ -339,6 +352,8 @@ async function submit(form, next) {
   if (form.id === "search-form") return submitSearch();
   const data = new FormData(form),
     values = Object.fromEntries(data);
+  if (["token-form", "consent-form"].includes(form.id))
+    return submitConnection(form, values);
   if (form.id === "hero-form" || form.id === "chat-form") {
     if (!state.ready) return notice("Please wait for your profile to load.");
     if (state.busy) return notice("Genie is finishing your previous message.");
@@ -400,6 +415,7 @@ window.addEventListener("hashchange", () => {
   if (state.ready && location.hash.startsWith("#join="))
     group().catch(toastError);
   else if (state.view === "group") close();
+  else if (state.ready) assistantRoute().catch(toastError);
 });
 boot().catch((e) => {
   $("#cards").textContent = e.message;
