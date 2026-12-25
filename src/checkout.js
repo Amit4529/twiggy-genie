@@ -35,7 +35,7 @@ export async function preview(db, u, args = {}) {
     requires_second_confirmation: cart.total > 2000,
   };
 }
-export async function place(db, u, id, link) {
+export async function place(db, u, id, link, args) {
   const row = await db.get(
     "SELECT * FROM previews WHERE owner=$1 AND id=$2 AND expires>$3 AND revision=$4 FOR UPDATE",
     u.id,
@@ -49,7 +49,7 @@ export async function place(db, u, id, link) {
     "This preview expired or changed. Review your cart again.",
     409,
   );
-  await requireReview(db, link, id);
+  await requireReview(db, link, row, args);
   const cart = await summarize(db, u);
   await checkDraft(db, u, cart);
   check(

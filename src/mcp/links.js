@@ -63,7 +63,7 @@ export async function newLink(
     token = "tw_" + secret(),
     expires = now + day * days;
   await db.run(
-    `INSERT INTO assistant_links(id,owner,label,permission,client,resource,credential,access_until,expires,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    `INSERT INTO assistant_links(id,owner,label,permission,client,resource,credential,access_until,expires,created,client_checkout) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     id,
     owner,
     label,
@@ -74,6 +74,7 @@ export async function newLink(
     client ? now + 3600000 : expires,
     expires,
     now,
+    permission === "order",
   );
   await record(db, id, "connected");
   return { id, token, expires };
@@ -97,7 +98,7 @@ export async function revokeLink(db, id, owner) {
 
 export async function authenticateLink(db, hash, resource, lock = false) {
   const link = await db.get(
-    `SELECT id,owner,permission,resource,credential,client FROM assistant_links
+    `SELECT id,owner,permission,resource,credential,client,client_checkout FROM assistant_links
     WHERE credential=$1 AND resource=$2 AND revoked IS NULL AND access_until>$3 AND expires>$4` +
       (lock ? " FOR UPDATE" : ""),
     hash,
@@ -163,18 +164,27 @@ export async function attachReview(db, link, receipt) {
     link.id,
     receipt.confirmation_id,
   );
+  if (link.client_checkout) {
+    const repeat = !receipt.items;
+    return {
+      ...receipt,
+      approval_message: repeat
+        ? "This order exceeds ₹2,000. Show the total and ask again. Only after a second explicit yes, call place_order with this new confirmation_id, confirmed_total and user_confirmation='confirm_again'."
+        : "Show the full preview here. Wait for a new explicit yes from the user in this chat, then call place_order with this confirmation_id, confirmed_total and user_confirmation='confirm'. No website visit is required.",
+    };
+  }
   return {
     ...receipt,
     approval_url: new URL("/#review=" + ticket, link.resource).href,
     approval_message:
-      "Show the cart and this link. Wait for the account owner to approve in Twiggy and confirm here before calling place_order.",
+      "This legacy connection requires browser approval. Reconnect once with Read and order to confirm directly in chat, or show this review link and wait for approval.",
   };
 }
 
-export async function requireReview(db, link, preview) {
+export async function requireReview(db, link, preview, args) {
   const row = await db.get(
     "SELECT link,approved FROM assistant_reviews WHERE preview=$1",
-    preview,
+    preview.id,
   );
   check(
     row?.link === link?.id,
@@ -182,10 +192,21 @@ export async function requireReview(db, link, preview) {
     "Use your own latest preview.",
     409,
   );
+  if (!row || row.approved) return;
+  const expected = preview.repeated ? "confirm_again" : "confirm";
   check(
-    !row || row.approved,
+    link.client_checkout &&
+      args?.user_confirmation === expected &&
+      args.confirmed_total === JSON.parse(preview.snapshot).total,
     "APPROVAL",
-    "Waiting for the owner to approve this preview in Twiggy. Keep the same confirmation ID.",
+    link.client_checkout
+      ? `Show the preview and ask for a fresh explicit yes${preview.repeated ? " again" : ""}. Only then send the exact confirmed_total and user_confirmation='${expected}' with this ID.`
+      : "Approve in Twiggy or reconnect with Read and order to confirm in chat.",
     409,
+  );
+  await record(
+    db,
+    link.id,
+    preview.repeated ? "confirmed_again_in_chat" : "confirmed_in_chat",
   );
 }

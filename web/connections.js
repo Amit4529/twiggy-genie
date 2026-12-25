@@ -45,7 +45,7 @@ const shortcut = (label, action, value, cls = "add") =>
 const access = (
   mayOrder = true,
 ) => `<label>Permission<select name="permission"><option value="read">Read only</option>${mayOrder ? '<option value="order">Read and order</option>' : ""}</select></label>
- <div class="access-info"><strong>Read only</strong> shows menus, cart, orders and delivery addresses.${mayOrder ? "<br><strong>Read and order</strong> also allows cart edits, checkout requests and cancellation of eligible orders. You approve checkout in Twiggy." : ""}</div>`;
+ <div class="access-info"><strong>Read only</strong> shows menus, cart, orders and delivery addresses.${mayOrder ? "<br><strong>Read and order</strong> also allows cart edits, placing orders with your confirmation in the assistant and cancelling eligible orders. Only grant this to a client you trust to ask before ordering." : ""}</div>`;
 const field = (label, value) =>
   `<label>${label}<span class="copy-field"><input readonly spellcheck="false" autocomplete="off" value="${esc(value)}"><button type="button" class="add" data-action="copyField">Copy</button></span></label>`;
 let endpoint;
@@ -53,6 +53,7 @@ const labelOf = (p) => (p === "order" ? "Read and order" : "Read only");
 const eventName = (name) => name.replaceAll("_", " ");
 const row = (l) => `<div class="link-row"><div><strong>${esc(l.label)}</strong>
  <small>${labelOf(l.permission)} · ${l.oauth ? "OAuth" : "Token"} · ${l.last_used ? "Last used " + date(l.last_used) : "Unused"}</small>
+ ${l.permission === "order" ? `<small>${l.client_checkout ? "Confirm orders in your assistant" : "Reconnect to enable checkout in your assistant"}</small>` : ""}
  <small>Expires ${date(l.expires)}</small></div>${shortcut("Revoke", "revokeLink", l.id, "text-link")}</div>`;
 
 export async function assistants() {

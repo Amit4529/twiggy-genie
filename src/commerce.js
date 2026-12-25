@@ -52,7 +52,7 @@ export function commerce(db, id, name, args, link) {
       case "preview_order":
         return attachReview(db, link, await preview(db, u, args));
       case "place_order":
-        return place(db, u, args.confirmation_id, link);
+        return place(db, u, args.confirmation_id, link, args);
       case "track_order":
       case "cancel_order":
         return track(db, id, args.order_id, name === "cancel_order");

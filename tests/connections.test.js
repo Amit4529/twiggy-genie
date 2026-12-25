@@ -101,7 +101,8 @@ test("Checkout bound to one assistant and owner. Two distinct Twiggy approvals f
     who("/review", { ticket, approve: true });
   const first = await a.call("preview_order");
   const review = (await inspect()).review;
-  assert.ok(first.approval_url.endsWith("#review=" + review.ticket));
+  assert.equal(first.approval_url, undefined);
+  assert.match(first.approval_message, /explicit yes/);
   assert.equal(review.cart.total, 2100);
   assert.ok(!JSON.stringify(review).includes(first.confirmation_id));
   await assert.rejects(place(first), { code: "APPROVAL" });
@@ -136,6 +137,62 @@ test("Checkout bound to one assistant and owner. Two distinct Twiggy approvals f
       "SELECT conname FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND contype='f' AND NOT convalidated",
     ),
     [],
+  );
+});
+
+test("An order connection can confirm a quoted total in chat, once per challenge", async (t) => {
+  const { link, inspect } = await fixture(t);
+  const a = await link(),
+    b = await link();
+  const confirm = (
+    r,
+    user_confirmation = "confirm",
+    confirmed_total = r.total,
+    client = a,
+  ) =>
+    client.call("place_order", {
+      confirmation_id: r.confirmation_id,
+      user_confirmation,
+      confirmed_total,
+    });
+  await a.call("add_to_cart", { dish_id: "D0558", quantity: 21 });
+  const first = await a.call("preview_order");
+  await assert.rejects(confirm(first, "confirm", 2099), { code: "APPROVAL" });
+  await assert.rejects(confirm(first, "confirm_again"), { code: "APPROVAL" });
+  await assert.rejects(confirm(first, "confirm", 2100, b), {
+    code: "CONFIRMATION",
+  });
+  const second = await confirm(first);
+  assert.match(second.approval_message, /second explicit yes/);
+  await assert.rejects(confirm(first));
+  await assert.rejects(confirm(second), { code: "APPROVAL" });
+  assert.equal((await a.call("list_orders")).orders.length, 0);
+  const results = await Promise.allSettled([
+    confirm(second, "confirm_again"),
+    confirm(second, "confirm_again"),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal((await inspect()).review, null);
+  await a.call("add_to_cart", { dish_id: "D0558" });
+  const small = await a.call("preview_order");
+  assert.equal((await confirm(small)).status, "PLACED");
+  await assert.rejects(confirm(small));
+  assert.equal((await a.call("list_orders")).orders.length, 2);
+});
+
+test("Existing grants retain their original browser-only approval until reconnected", async (t) => {
+  const { link, db } = await fixture(t);
+  const a = await link();
+  await db.run("UPDATE assistant_links SET client_checkout=false");
+  await a.call("add_to_cart", { dish_id: "D0558" });
+  const preview = await a.call("preview_order");
+  assert.match(preview.approval_url, /#review=/);
+  await assert.rejects(
+    a.call("place_order", {
+      confirmation_id: preview.confirmation_id,
+      user_confirmation: "confirm",
+      confirmed_total: 100,
+    }),
   );
 });
 

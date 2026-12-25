@@ -21,9 +21,11 @@ Use a fictional member account for demos. A linked app shares the member’s car
 
 ## Try an order
 
-Ask the connected assistant to find a vegetarian meal within your profile budget and preview it. Inspect the cart, delivery address and total. Open the approval link from the preview or select the pending request in Twiggy. Approve the exact order, then tell the assistant to confirm that preview. Approval alone does not submit an order. Declining preserves the cart.
+With **Read and order**, ask your assistant to preview a vegetarian meal within budget. Check the items, quantity, restaurant, total, delivery address and ETA. Confirm in the same chat. The assistant should report the order ID and status only after placement succeeds.
 
-A preview lasts five minutes. Editing the cart or opening another preview invalidates the previous one. Above ₹2,000 the first call returns another confirmation ID and a new approval link. Approve the second request and confirm again in the assistant. If a link expires, request a fresh preview. Each order can be placed only once.
+The client calls `preview_order` and shows that result. After a new, explicit yes it sends the single-use `confirmation_id`, the exact `confirmed_total` in rupees and `user_confirmation` set to `confirm` to `place_order`. Above ₹2,000 the first call returns a fresh ID. Show the total again and collect a second yes before sending the new ID, the same total and `confirm_again`. A preview expires after five minutes. Cart edits, a new preview or revocation invalidate it.
+
+The assistant is trusted to collect each decision. Grant order permission only to a trusted client. A browser review is also available in Twiggy. Connections created before this change keep their browser-only approval policy. To switch, revoke that connection, reconnect with **Read and order** and refresh the client's tool list. For a manual token, issue a new token and replace the old credential in your client.
 
 Open **AI assistants → Refresh** to see recent activity. Select **Revoke → Revoke now** to retire the access and refresh credentials and cancel any pending review for that connection. Sign-out ends the browser session. It leaves connected apps active.
 

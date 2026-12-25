@@ -155,6 +155,17 @@ for (const method of ["none", "client_secret_post"])
           (await callTool(client, "add_to_cart", { dish_id: "D0558" })).total,
           100,
         );
+        const receipt = await callTool(client, "preview_order");
+        assert.equal(receipt.approval_url, undefined);
+        const fields = tools.find((t) => t.name === "place_order").inputSchema
+          .properties;
+        assert.ok(fields.user_confirmation && fields.confirmed_total);
+        const placed = await callTool(client, "place_order", {
+          confirmation_id: receipt.confirmation_id,
+          confirmed_total: receipt.total,
+          user_confirmation: "confirm",
+        });
+        assert.equal(placed.status, "PLACED");
       } finally {
         await client.close();
       }

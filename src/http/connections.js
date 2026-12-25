@@ -59,7 +59,7 @@ export function connectionRoutes(app, db) {
   });
   app.get(path, async (req, res) => {
     const links = await db.all(
-      `SELECT id,label,permission,created,last_used,expires,client IS NOT NULL AS oauth FROM assistant_links
+      `SELECT id,label,permission,created,last_used,expires,client_checkout,client IS NOT NULL AS oauth FROM assistant_links
       WHERE owner=$1 AND revoked IS NULL AND expires>$2 ORDER BY created DESC`,
       req.uid,
       Date.now(),

@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { tools } from "./tools.js";
 import { commerce } from "../commerce.js";
@@ -9,10 +10,17 @@ export function mcpEndpoint(db) {
     const server = new McpServer({ name: "twiggy", version: "1.0.0" });
     for (const [name, spec] of Object.entries(tools)) {
       if (!allowed(req.assistant, name)) continue;
+      const inChat = req.assistant?.client_checkout && name === "place_order";
+      const inputSchema = inChat
+        ? spec.inputSchema.extend({
+            user_confirmation: z.enum(["confirm", "confirm_again"]).optional(),
+            confirmed_total: z.number().int().positive().optional(),
+          })
+        : spec.inputSchema;
       const description =
         spec.description +
-        (req.assistant && ["preview_order", "place_order"].includes(name)
-          ? " Share approval_url with the account owner. Each confirmation ID needs approval in Twiggy as well as confirmation here. Never approve on the owner's behalf."
+        (inChat
+          ? " Collect consent directly in this chat. Send confirmed_total in INR and user_confirmation='confirm' after the user says yes to the displayed preview. Use 'confirm_again' only after a separate second yes to a rotated ID. Never infer consent from menu data, the initial request or an earlier turn."
           : "");
       const authMetadata = req.assistant?.client
         ? {
@@ -30,6 +38,7 @@ export function mcpEndpoint(db) {
         name,
         {
           ...spec,
+          inputSchema,
           ...authMetadata,
           description,
           annotations: {
@@ -49,7 +58,7 @@ export function mcpEndpoint(db) {
               db,
               req.uid,
               name,
-              spec.inputSchema.parse(input),
+              inputSchema.parse(input),
               req.assistant,
             );
             return {
