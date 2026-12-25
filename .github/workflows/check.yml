@@ -1,0 +1,41 @@
+name: Verify Twiggy
+on: [push, pull_request, workflow_call]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: test_runner
+          POSTGRES_DB: twiggy_ci
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test_runner -d twiggy_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://test_runner:ci_only@127.0.0.1:5432/twiggy_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - run: npm run eval
+      - run: npm run test:ui
+        env:
+          CHROME_CHANNEL: chrome
+      - run: node scripts/audit-browser.js
+        env:
+          CHROME_CHANNEL: chrome
+      - run: npm run test:deployment
