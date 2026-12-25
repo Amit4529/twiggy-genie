@@ -1,6 +1,6 @@
 # Running and deploying Twiggy Genie
 
-[Live demo](https://p01--twiggy-genie--yhdvk9yf742k.code.run) · [Readiness](https://p01--twiggy-genie--yhdvk9yf742k.code.run/health) · [Local setup](../README.md#run-locally) · [Connect a client](assistants.md)
+[Live demo](https://twiggy.amitraj.tech) · [Readiness](https://twiggy.amitraj.tech/health) · [Local setup](../README.md#run-locally) · [Connect a client](assistants.md)
 
 One Northflank service serves the Vite build, Express API, chat stream, order events, OAuth and MCP. Neon PostgreSQL holds persistent state. Keep one application replica while pending conversations and rate limits live in process memory.
 
@@ -37,7 +37,7 @@ The Docker test builds the production image, starts an isolated PostgreSQL conta
 | --- | --- |
 | `DATABASE_URL` | Required runtime secret. The direct Neon connection uses TLS with certificate verification. |
 | `GROQ_API_KEY` | Optional server secret. Omit for local language matching. |
-| `PUBLIC_ORIGIN` | Exact HTTPS origin without a trailing slash. One generated `NF_HOSTS` domain is detected automatically. Supply this setting for a custom domain or multiple domains. |
+| `PUBLIC_ORIGIN` | Exact HTTPS origin without a trailing slash. One generated `NF_HOSTS` domain is detected automatically. Set this explicitly for a custom domain or multiple domains. The live service uses `PUBLIC_ORIGIN=https://twiggy.amitraj.tech`. |
 | `TRUST_PROXY` | Use `1` only behind a trusted proxy that supplies the client address. Check rate limits from distinct networks. |
 | `MCP_REDIRECT_URIS` | Additional trusted HTTPS callbacks. See the [assistant guide](assistants.md). |
 
@@ -46,13 +46,13 @@ Allow the service to connect to its own HTTP port via IPv4 loopback. Forward the
 ## Verify the deployed app
 
 ```powershell
-$origin = 'https://p01--twiggy-genie--yhdvk9yf742k.code.run'
-Invoke-RestMethod "$origin/live"
+$origin = 'https://twiggy.amitraj.tech'
+Invoke-RestMethod "$origin/live" -Headers @{ Origin = $origin }
 Invoke-RestMethod "$origin/health"
 npm.cmd run test:mcp -- "$origin/mcp"
 ```
 
-- `/live` checks the process. `/health` checks PostgreSQL and the installed schema. Both should return `{"ok":true}`.
+- `/live` checks the process. `/health` checks PostgreSQL and the installed schema. Both should return `{"ok":true}`. The `Origin` header also checks that the app accepts browser requests from the public site. If it returns 403, check `PUBLIC_ORIGIN` and the most recent deployment.
 - The public MCP check creates two independent evaluation users and previews a cart. It places no order.
 - Try the [guest walkthrough](../README.md#try-it-in-a-minute) in a private window. For group ordering, open an invitation in a second browser profile. Verify a spoken request and read-aloud on a device with a microphone and speaker.
 - During the review period, keep the public origin stable and check service health, PostgreSQL storage, compute and provider quotas. Keep personal data and payments out of this simulation.

@@ -4,7 +4,9 @@ Use a fictional member account for demos. A linked app shares the member’s car
 
 ## Public endpoint
 
-Use `https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp` with Streamable HTTP. For a temporary evaluation identity, follow the [Inspector walkthrough](../README.md#get-a-fresh-test-token). For a personal cart, sign in to [Twiggy](https://p01--twiggy-genie--yhdvk9yf742k.code.run/#assistants) and connect a trusted client.
+Use `https://twiggy.amitraj.tech/mcp` with Streamable HTTP. For a temporary evaluation identity, follow the [Inspector walkthrough](../README.md#get-a-fresh-test-token). For a personal cart, sign in to [Twiggy](https://twiggy.amitraj.tech/#assistants) and connect a trusted client.
+
+If you used the old Northflank address, sign in again at [twiggy.amitraj.tech](https://twiggy.amitraj.tech/#assistants) with the same member account. Update the MCP URL in your client and reconnect with OAuth or issue a new personal token. Your member order history stays with your account. Guest sessions stay on the domain where they started.
 
 | Permission | Tools |
 | --- | --- |
@@ -52,7 +54,7 @@ Set `PUBLIC_ORIGIN` to the exact HTTPS origin without a trailing slash. Set `SEC
 From an independent network, substitute the deployment address below and run the check from the repository root.
 
 ```powershell
-npm run test:mcp -- https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp
+npm run test:mcp -- https://twiggy.amitraj.tech/mcp
 ```
 
 Without an argument the check targets the default local service. It verifies the authentication challenge and metadata, creates two disposable one-hour evaluation identities, checks all eight mandatory schemas, filters a menu and previews one isolated test cart. It never calls place_order. The script writes two test identities to the target database and requires the seeded Twiggy data.

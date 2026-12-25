@@ -84,7 +84,7 @@ Follow the [PostgreSQL setup](release.md#reproduce-the-release-checks) first. Ea
 | `npm run test:audit` | Production build, all 120 restaurant menus, eight viewport widths, navigation, voice API fixtures, delivery events and account behavior | No |
 | `npm run test:deployment` | Disposable Docker containers, health checks, secure cookies, assistant discovery, chat and restart persistence | No |
 | `npm run test:assistants` | Chrome and SDK checks for linking, scopes, OAuth, approval and revocation | No |
-| `npm run test:mcp -- https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp` | Check the deployed site with two fresh evaluation users and no order placement | No |
+| `npm run test:mcp -- https://twiggy.amitraj.tech/mcp` | Check the deployed site with two fresh evaluation users and no order placement | No |
 | `npm run eval` | All 40 supplied sample intents | No |
 | `npm run test:groq` | A live, indirect dosa request through chat, MCP and the seeded database | One request |
 | `npm run eval:live` | 42 turns in 12 scripted conversations, including speech-like Hinglish and Hindi | Yes, paced |
@@ -103,7 +103,7 @@ Optional live evaluation requires a configured Groq key. Use a Free organization
 | M6 · Evaluation | [Saved offline measurements](evaluation.json) show 34/40 strict task matches and zero observed constraint violations. The [six unavailable matches](catalogue.md) have verified recoveries and remain unmet on the strict measure. This score excludes the separate live regression suite. |
 | G1–G3 | Chat streams tool names and response text. Order history supports “my usual”. Chrome observed live status events through delivery. Archived messages retain read-only suggestions. The restart tests check that no approval or checkout button can be replayed. |
 | Bonuses | Verified Hindi and Hinglish requests, a two-browser group order, expired and revoked invitations, and suggestions based on the time in India. Voice API fixtures exercise unsupported input, denied permission, duplicate results, spoken replies and muting. Physical microphone and speaker performance remains unverified. The time-of-day option covers the brief's time or weather requirement. |
-| Engineering | [GitHub](https://github.com/Amit4529/twiggy-genie) is public. [Northflank](https://p01--twiggy-genie--yhdvk9yf742k.code.run) served the compiled assets, web app and authenticated MCP endpoint. CI ran the browser and Docker checks. The local WebSocket bridge exercises the alternative Neon transport. The organizer's hidden tasks are unavailable. |
+| Engineering | [GitHub](https://github.com/Amit4529/twiggy-genie) is public. [Northflank](https://twiggy.amitraj.tech) served the compiled assets, web app and authenticated MCP endpoint. CI ran the browser and Docker checks. The local WebSocket bridge exercises the alternative Neon transport. The organizer's hidden tasks are unavailable. |
 
 ## Failures worth demonstrating
 

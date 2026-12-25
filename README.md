@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-[**Try the live app**](https://p01--twiggy-genie--yhdvk9yf742k.code.run) · [Connect an assistant](docs/assistants.md) · [Architecture](ARCHITECTURE.md) · [Test evidence](docs/verification.md) · [CI](https://github.com/Amit4529/twiggy-genie/actions/workflows/check.yml)
+[**Try the live app**](https://twiggy.amitraj.tech) · [Connect an assistant](docs/assistants.md) · [Architecture](ARCHITECTURE.md) · [Test evidence](docs/verification.md) · [CI](https://github.com/Amit4529/twiggy-genie/actions/workflows/check.yml)
 
 Ask for dinner in plain English or Hinglish, pick a dish and check the total before saying yes. Genie and external assistants use the same Model Context Protocol (MCP) tools. A change made by a linked assistant shows up in your Twiggy cart.
 
@@ -14,7 +14,7 @@ Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. All orders are simulated.
 
 ## Try it in a minute
 
-1. Open [Twiggy](https://p01--twiggy-genie--yhdvk9yf742k.code.run) in a private window. Stay in Bengaluru and type **“Show me dosa under ₹350”**. Expand the tool trace to see what Genie called.
+1. Open [Twiggy](https://twiggy.amitraj.tech) in a private window. Stay in Bengaluru and type **“Show me dosa under ₹350”**. Expand the tool trace to see what Genie called.
 2. Pick the first dish. In the session above it cost ₹272. Try **“make it two”**. Two cost ₹544, which exceeds the requested limit of ₹349. Genie explains the difference and keeps one portion in the cart.
 3. Ask **“review cart”**. Select **No** to stop, or **Yes, confirm** to simulate checkout. Ask **“where’s my order?”** to see the stage and estimated arrival. Live updates appear in the chat.
 4. After delivery, ask **“my usual”**. Genie checks the current menu and your preferences before suggesting a previous order.
@@ -55,7 +55,7 @@ Open [127.0.0.1:4310](http://127.0.0.1:4310). On Windows PowerShell, `npm.cmd` w
 | Setting | Value |
 | --- | --- |
 | Transport | Streamable HTTP |
-| Public endpoint | `https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp` |
+| Public endpoint | `https://twiggy.amitraj.tech/mcp` |
 | Local endpoint | `http://127.0.0.1:4310/mcp` |
 | Authentication | `Authorization: Bearer <token>` on every MCP request |
 
@@ -73,7 +73,7 @@ Content-Type: application/json
 The response is `{"token":"…"}`. This PowerShell example keeps the token in memory, lists tools and opens a menu using MCP Inspector. Switch `$base` to `http://127.0.0.1:4310` for local testing.
 
 ```powershell
-$base = 'https://p01--twiggy-genie--yhdvk9yf742k.code.run'
+$base = 'https://twiggy.amitraj.tech'
 $profile = @{ diet = 'veg'; allergens = @('peanut'); city = 'Bengaluru'; budget = 500 }
 $session = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 'application/json' -Body ($profile | ConvertTo-Json)
 $token = $session.token
@@ -85,7 +85,7 @@ npx.cmd --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --c
 <summary>macOS or Linux with curl and jq</summary>
 
 ```sh
-base='https://p01--twiggy-genie--yhdvk9yf742k.code.run'
+base='https://twiggy.amitraj.tech'
 token=$(curl -fsS "$base/api/eval/token" -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | jq -er '.token')
 npx --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --cli "$base/mcp" --transport http --header "Authorization: Bearer $token" --method tools/list
@@ -112,7 +112,7 @@ Three additional tools support `edit_cart`, `list_orders` and `manage_budget`. A
 
 **Why the ID lives in code.** A diner can change the cart in a second tab while the assistant is waiting. The server checks ownership, the five-minute expiry, cart revision and quoted details in a PostgreSQL transaction. A replaced or spent preview cannot place an order. Above ₹2,000, the first yes returns a new ID and `requires_second_confirmation`. Ask again before using it.
 
-**To use your own account**, sign in and open [Connect AI assistants](https://p01--twiggy-genie--yhdvk9yf742k.code.run/#assistants). Use OAuth or a revocable token. Select **Read and order** for checkout. New order connections also send the exact `confirmed_total` and `user_confirmation` after collecting each yes in chat. Linked apps cannot change your saved budget. [Setup for ChatGPT, Claude, Cursor and Inspector](docs/assistants.md).
+**To use your own account**, sign in and open [Connect AI assistants](https://twiggy.amitraj.tech/#assistants). Use OAuth or a revocable token. Select **Read and order** for checkout. New order connections also send the exact `confirmed_total` and `user_confirmation` after collecting each yes in chat. Linked apps cannot change your saved budget. [Setup for ChatGPT, Claude, Cursor and Inspector](docs/assistants.md).
 
 ## Feature status
 
@@ -172,7 +172,7 @@ Separate controls tested all eight injected restaurant descriptions and two appr
 | `npm run test:audit` | Documentation links, eight viewport widths, all 120 menus, voice fixtures and delivery events |
 | `npm run test:deployment` | Docker build, fresh database, secure cookies, checkout, restart and replay rejection |
 | `npm run test:assistants` | The assistant connection portion of the browser suite |
-| `npm run test:mcp -- https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp` | Public discovery, two isolated test profiles and a preview without placing an order |
+| `npm run test:mcp -- https://twiggy.amitraj.tech/mcp` | Public discovery, two isolated test profiles and a preview without placing an order |
 | `npm run test:groq` and `npm run eval:live` | Optional single request and paced live conversation suite using your Groq quota |
 
 Use the local database setup above, install Chrome for browser runs and leave Docker running for deployment tests. `node scripts/evaluate.js --save` replaces the saved offline report.

@@ -1,6 +1,6 @@
 # Twiggy Genie architecture
 
-[Live app](https://p01--twiggy-genie--yhdvk9yf742k.code.run) · [Run locally](README.md#run-locally) · [MCP contract](README.md#required-tools) · [Verification](docs/verification.md)
+[Live app](https://twiggy.amitraj.tech) · [Run locally](README.md#run-locally) · [MCP contract](README.md#required-tools) · [Verification](docs/verification.md)
 
 ## How an order reaches PostgreSQL
 
