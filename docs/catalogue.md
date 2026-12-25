@@ -2,7 +2,7 @@
 
 The supplied India AI Open Twiggy Genie v1 archive has SHA-256 digest
 `c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f`.
-The three JSON files here preserve the supplied records and identifiers. The CSV files duplicate them and are unnecessary at runtime. No sample conversations are read by the app.
+The [restaurants](../data/restaurants.json), [dishes](../data/dishes.json) and [intents](../data/intents.json) preserve the supplied records and identifiers. The CSV files duplicate them. The Docker image includes only the two catalogue files. The [evaluation runner](../scripts/evaluate.js) reads the sample prompts separately.
 
 | Check | Finding | Implementation |
 | --- | --- | --- |

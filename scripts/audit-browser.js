@@ -52,7 +52,7 @@ const checkDialog = async () => {
 };
 try {
   for (const f of [
-    ...(existsSync("README.md") ? ["README.md"] : []),
+    "README.md",
     "ARCHITECTURE.md",
     "docs/release.md",
     "docs/catalogue.md",

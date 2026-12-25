@@ -2,9 +2,19 @@
 
 Use a fictional member account for demos. A linked app shares the member’s cart, order history and delivery preferences. A token from `POST /api/eval/token` creates an independent sandbox user. Never paste credentials into chat or commit them to a configuration file.
 
+## Public endpoint
+
+Use `https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp` with Streamable HTTP. For a temporary evaluation identity, follow the [Inspector walkthrough](../README.md#get-a-fresh-test-token). For a personal cart, sign in to [Twiggy](https://p01--twiggy-genie--yhdvk9yf742k.code.run/#assistants) and connect a trusted client.
+
+| Permission | Tools |
+| --- | --- |
+| Read only | `search_restaurants`, `get_menu`, `view_cart`, `list_orders`, `track_order` |
+| Read and order | All five read tools plus `add_to_cart`, `edit_cart`, `preview_order`, `place_order` and `cancel_order` |
+| Evaluation token | All ten above and `manage_budget` in an independent sandbox |
+
 ## Try a local client
 
-1. Start Twiggy with `npm start`. Open [AI assistants](http://127.0.0.1:4310/#assistants) and sign in. You can also choose **Account → Connect AI assistants**.
+1. Follow the [local setup](../README.md#run-locally). Open [AI assistants](http://127.0.0.1:4310/#assistants) and sign in. You can also choose **Account → Connect AI assistants**.
 2. Select **Check endpoint** to check the authentication challenge and discovery documents from this browser. Keep the same host throughout. Localhost and 127.0.0.1 use separate browser cookies and resource URLs.
 3. Choose **Other MCP client**. Select **Read only** to browse menus, the cart and past orders including delivery addresses. Select **Read and order** to also edit the cart, request checkout and cancel eligible orders. Neither permission allows changes to the saved budget. Use Twiggy for those changes.
 4. Select an expiry of 1, 7 or 30 days. Copy the new token once and select **Test token** to verify tool discovery. Twiggy stores only the token digest. If you lose a token, revoke the connection and issue a new one.
@@ -42,7 +52,7 @@ Set `PUBLIC_ORIGIN` to the exact HTTPS origin without a trailing slash. Set `SEC
 From an independent network, substitute the deployment address below and run the check from the repository root.
 
 ```powershell
-npm run test:mcp -- https://your-host.example/mcp
+npm run test:mcp -- https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp
 ```
 
 Without an argument the check targets the default local service. It verifies the authentication challenge and metadata, creates two disposable one-hour evaluation identities, checks all eight mandatory schemas, filters a menu and previews one isolated test cart. It never calls place_order. The script writes two test identities to the target database and requires the seeded Twiggy data.

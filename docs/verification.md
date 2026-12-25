@@ -1,8 +1,17 @@
 # Twiggy verification
 
-All orders in these checks are simulations. The automated suites use temporary databases and fictional profiles. The application database was opened read-only for integrity checks. The seeded catalogue remains unchanged.
+All orders are simulated. Automated local suites use isolated PostgreSQL schemas and fictional diners. The public checks create their own test identities on the deployed service. No personal account is needed.
 
 ## Latest results
+
+The [GitHub verification run for 7cb2dbd](https://github.com/Amit4529/twiggy-genie/actions/runs/51830347334) passed all steps. Local verification returned 397 passing tests with none skipped. The browser audit opened every menu in six cities. Docker checks covered a fresh database, checkout, restart and replay rejection.
+
+| Public check | Observation |
+| --- | --- |
+| Private Chrome session | In Bengaluru, “Show me dosa under ₹350” returned three cards. Selecting the first showed a ₹272 preview. Declining and reloading kept the earlier choices readable without a live confirmation button. [Screenshots](../README.md) |
+| MCP Inspector 2.20.0 | A new bearer token listed 11 tools and opened R001 at the public endpoint. |
+| Official SDK | The [public check](../scripts/check-mcp.js) validated discovery, schema presence, menu restrictions, a preview and an independent empty cart. |
+| Linked account | A separate synthetic run checked a guest-to-member transition and a ₹100 simulated Pune order. The server rejected missing approval and replay. Genie returned the same order ID, stage and ETA. The temporary assistant connection was revoked. |
 
 The saved live run passed all 42 turns across 12 conversations. Groq handled 13 requests using GPT-OSS 120B and reported 10,835 tokens. The remaining 29 turns used local decisions and commerce tools. These counts describe one run, excluding earlier debugging requests. The separate supplied dataset run passed 34 of 40 tasks with zero detected constraint violations. Neither figure includes the organizer's hidden tasks.
 
@@ -74,6 +83,8 @@ Follow the [PostgreSQL setup](release.md#reproduce-the-release-checks) first. Ea
 | `npm run test:ui` | Chrome checkout, two browsers, sign-in, shared carts, city changes, English status questions and simulated provider outages | No |
 | `npm run test:audit` | Production build, all 120 restaurant menus, eight viewport widths, navigation, voice API fixtures, delivery events and account behavior | No |
 | `npm run test:deployment` | Disposable Docker containers, health checks, secure cookies, assistant discovery, chat and restart persistence | No |
+| `npm run test:assistants` | Chrome and SDK checks for linking, scopes, OAuth, approval and revocation | No |
+| `npm run test:mcp -- https://p01--twiggy-genie--yhdvk9yf742k.code.run/mcp` | Check the deployed site with two fresh evaluation users and no order placement | No |
 | `npm run eval` | All 40 supplied sample intents | No |
 | `npm run test:groq` | A live, indirect dosa request through chat, MCP and the seeded database | One request |
 | `npm run eval:live` | 42 turns in 12 scripted conversations, including speech-like Hinglish and Hindi | Yes, paced |
@@ -92,7 +103,7 @@ Optional live evaluation requires a configured Groq key. Use a Free organization
 | M6 · Evaluation | [Saved offline measurements](evaluation.json) show 34/40 strict task matches and zero observed constraint violations. The [six unavailable matches](catalogue.md) have verified recoveries and remain unmet on the strict measure. This score excludes the separate live regression suite. |
 | G1–G3 | Chat streams tool names and response text. Order history supports “my usual”. Chrome observed live status events through delivery. Archived messages retain read-only suggestions. The restart tests check that no approval or checkout button can be replayed. |
 | Bonuses | Verified Hindi and Hinglish requests, a two-browser group order, expired and revoked invitations, and suggestions based on the time in India. Voice API fixtures exercise unsupported input, denied permission, duplicate results, spoken replies and muting. Physical microphone and speaker performance remains unverified. The time-of-day option covers the brief's time or weather requirement. |
-| Engineering | Local startup and a Docker build passed. The Docker image served compiled assets, streamed a Genie response, seeded PostgreSQL, placed a simulated MCP order and recovered it after a restart. The Docker smoke test simulated a Northflank hostname. A local WebSocket bridge exercised the Neon driver separately. GitHub visibility was checked separately. A public deployment, public MCP access, CI run on GitHub and the evaluator's hidden tests remain unverified. |
+| Engineering | [GitHub](https://github.com/Amit4529/twiggy-genie) is public. [Northflank](https://p01--twiggy-genie--yhdvk9yf742k.code.run) served the compiled assets, web app and authenticated MCP endpoint. CI ran the browser and Docker checks. The local WebSocket bridge exercises the alternative Neon transport. The organizer's hidden tasks are unavailable. |
 
 ## Failures worth demonstrating
 

@@ -1,4 +1,10 @@
-# How Twiggy processes an order
+# Twiggy Genie architecture
+
+[Live app](https://p01--twiggy-genie--yhdvk9yf742k.code.run) · [Run locally](README.md#run-locally) · [MCP contract](README.md#required-tools) · [Verification](docs/verification.md)
+
+## How an order reaches PostgreSQL
+
+One Node process serves the web client and the API. The storefront calls commerce actions over HTTP. Genie opens a real Streamable HTTP session back to the same MCP endpoint that external assistants use. Both routes reach the same authorization and checkout code.
 
 ```text
 Web menu ─── /api/tools/:name ───────────────────┐
@@ -12,6 +18,20 @@ External MCP client ──────────────┴── /mcp ─
                                               │
 Web tracker ◀────────── /api/events ───────────┘
 ```
+
+## Data model
+
+The [base schema](src/schema.sql) and [second migration](src/migrations/002.sql) define the following relationships. Monetary amounts are integer rupees. Order and expiry timestamps use Unix milliseconds.
+
+| Tables | Ownership and lifetime |
+| --- | --- |
+| `restaurants` → `dishes` | A kitchen has many dishes. Original dataset IDs link menu rows to their restaurant. Only trusted fields are imported. |
+| `users` → `sessions`, `favorites` | Guest, member and evaluation identities own their own data. Each session has a separate expiring credential. Each favorite links one user and one restaurant. |
+| `users.cart`, `city_carts`, `order_limits` | The current cart and revision live on the user row. Other city drafts and restrictions are keyed by owner and city. |
+| `previews`, `budget_proposals` | At most one active checkout quote and one budget proposal per owner. Each decision has its own expiry and approval rules. |
+| `orders`, `conversation` | Each user has many orders and exchanges. A snapshot preserves what was bought if the menu changes later. Messages retain display data and search context. |
+| `assistant_links`, `assistant_events`, `assistant_reviews` | Each connection has an owner, permissions, expiry and activity history. A review ties that connection to one checkout preview. |
+| `oauth_clients`, `oauth_requests`, `oauth_codes`, `oauth_refresh` | Registration, consent, one-time authorization codes and rotating refresh credentials have separate records. |
 
 ## Identity and data boundaries
 
@@ -35,7 +55,7 @@ The first database migration imports the supplied catalogue in a transaction and
 
 ## How Genie uses a model
 
-Vite compiles the existing storefront and a React conversation view. Express serves the production build, caches files with content hashes and keeps server configuration outside the web root. NDJSON carries progress events, actual MCP tool names and response text. The app displays a short waiting message during inference. It waits for a complete validated decision before streaming the final answer. The per-reply label distinguishes model assistance from direct local actions and provider failures.
+Vite builds the storefront and the React conversation view. Express serves the build and caches files with content hashes. The chat endpoint streams newline-delimited JSON with progress events, actual MCP tool names and response text. Genie validates a complete decision before streaming the final answer. Diners see the tool trace. Provider diagnostics stay out of the chat display.
 
 The server handles explicit selections, simple commands, checkout, edits and cancellations locally. When asked about a displayed option’s price, timing or spice level, it reads the item again using `get_menu`. A stale offer cannot authorize an addition. The session carries prior dish choices and restrictions, with no stored decisions available to the model. For conversational requests it can send the current message and a small session summary to Groq's GPT-OSS 120B. The summary contains meal period, prior search terms and sort, option names, and up to five cart dish names and counts. Saved addresses, raw chat archives, restaurant descriptions, bearer tokens and confirmation IDs are excluded. Common credential and contact patterns are redacted, but free text can still contain personal data.
 
@@ -78,6 +98,12 @@ The invitation URL uses a fragment. The one-hour random link is stored as a dige
 While a guest has the group panel open, the browser requests a summary every 1.5 seconds after each completed read. It includes only the restaurant name, dish names, quantities, total and cart revision. The service rechecks the link each time. Background tabs pause polling. Failed reads suspend guest edits until the next successful refresh, and revoked links retire the controls.
 
 The simulator derives status from persisted time. It advances by one stage every 15 seconds by default, even across restarts. Cancellation is allowed while placed or accepted. SSE transmits order and revision changes. Cart edits from another tab or group participant refresh the host view. Pending chat decisions expire after 30 minutes of inactivity and live in the server process. Restarting clears those decisions. Members can read their saved messages after a restart and request a fresh preview. Carts, profiles, favorites and order data survive restarts.
+
+## Trade-offs and next steps
+
+- **Cart consistency.** Keeping the active lines together on the user row lets checkout lock one cart and compare its revision. Concurrent edits by the same diner wait for that lock. A larger group-ordering service could use separate line records and measure lock contention.
+- **Deployment.** One container keeps web sessions, the agent and MCP on one origin. PostgreSQL can recover an order after a restart, but a pending yes must be requested again. Scaling to multiple replicas would require shared conversation state and rate limits.
+- **Simulation.** Timestamps let status advance even while the service is offline. The 15-second stages let a reviewer watch delivery in a minute. Menu ETAs use distance and prep time, so they do not count down at that accelerated pace.
 
 ## Scope
 
