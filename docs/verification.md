@@ -15,7 +15,7 @@ Run `node --test tests/recovery.test.js` and `npm run eval`. The original local 
 | 5 · Pune | No paneer biryani. The cheapest compatible alternatives start at ₹92 each. Four fit in ₹400. Ten need ₹920, an increase of ₹520. The diner can request fewer portions or review a different budget. |
 | 6 · Bengaluru | The requested name is missing. Genie asks before showing actual R007, Dosa Junction 7. The follow-up checks the peanut exclusion and keeps the cart empty. |
 | 15 and 29 · Delhi and Pune | Chicken biryani is missing. The diner can ask to see other chicken dishes for two within ₹500. |
-| 20 · Mumbai | No dessert menu. After a request for alternatives, eligible non-dessert dishes stay below ₹150 and exclude listed tree nuts. |
+| 20 · Mumbai | No dessert menu. After an explicit request to explore other cuisines, eligible non-dessert dishes stay below ₹150 and exclude listed tree nuts. |
 | 34 · Hyderabad | No dessert menu. The least expensive alternative is ₹184, or ₹35 above the strict ₹149 ceiling. A separate order-budget change permits new suggestions while keeping the saved ₹500 cap. |
 
 The offline runner separately checks all eight affected restaurant IDs and a ₹2,770 order in Mumbai with sufficient budget. It verifies that the first confirmation places no order and the second places exactly one. These controls leave the supplied intents unchanged.
@@ -70,7 +70,7 @@ Follow the [PostgreSQL setup](release.md#reproduce-the-release-checks) first. Ea
 | Command | Coverage | Uses the Groq key |
 | --- | --- | --- |
 | `npm run check` | TypeScript and formatting | No |
-| `npm test` | 389 tests, including authentication, real MCP client calls, cart safety, concurrent writes, database restarts and provider failure fixtures | No |
+| `npm test` | Tests covering authentication, real MCP client calls, cart safety, concurrent writes, database restarts and provider failure fixtures | No |
 | `npm run test:ui` | Chrome checkout, two browsers, sign-in, shared carts, city changes, English status questions and simulated provider outages | No |
 | `npm run test:audit` | Production build, all 120 restaurant menus, eight viewport widths, navigation, voice API fixtures, delivery events and account behavior | No |
 | `npm run test:deployment` | Disposable Docker containers, health checks, secure cookies, assistant discovery, chat and restart persistence | No |
@@ -84,13 +84,13 @@ Optional live evaluation requires a configured Groq key. Use a Free organization
 
 | Area | Observed behavior |
 | --- | --- |
-| M1 · Accounts | Registration upgrades the guest, rotates its cookie and retains its cart. Logging into a different account restores that user's records. Tests cover wrong passwords, expired credentials, session isolation and restoring preferences, orders, favorites and history after restart. |
+| M1 · Accounts | Registration creates a new member and rotates the cookie. Copying the guest cart and favorites is optional. Guest orders and chats stay separate. Logging into a different account restores that user's records. Tests cover wrong passwords, expired credentials, session isolation and restoring preferences, orders, favorites and history after restart. |
 | M2 · Commerce | The Chrome sweep opened all 120 menus in six cities and checked 25 dish rows each. Closed kitchens have no add controls. Tests cover location, filters, ETA, changed prices, restaurant closure, cancelled orders and every delivery stage. |
 | M3 · MCP | Inspector CLI 2.20.0 listed all required tools over Streamable HTTP and ran menu, add and preview with a fresh identity. The official SDK tests also covered replay, two clients, checkout, tracking and cancellation. Unauthorized access to the running endpoint returned 401. |
 | M4 · Genie | The live run covers indirect food names, follow-up ranking, spice questions, changing a quantity, refusing a substitution, tracking, repeat orders and positive and negative confirmation. The cart preview and approval come from application code. |
 | M5 · Guardrails | Checked all 3,000 dishes against four diets and seven exclusions individually, totalling 33,000 assertions. Additional tests cover combined restrictions, injected descriptions, ₹1,999 / ₹2,000 / ₹2,001, expired previews, stale prices and 20 concurrent retries. Each of the two retry tests produced exactly one successful write. |
 | M6 · Evaluation | [Saved offline measurements](evaluation.json) show 34/40 strict task matches and zero observed constraint violations. The [six unavailable matches](catalogue.md) have verified recoveries and remain unmet on the strict measure. This score excludes the separate live regression suite. |
-| G1–G3 | Chat streams tool names and response text. Order history supports “my usual”. Chrome observed live status events through delivery. Archived messages omit active checkout buttons. |
+| G1–G3 | Chat streams tool names and response text. Order history supports “my usual”. Chrome observed live status events through delivery. Archived messages retain read-only suggestions. The restart tests check that no approval or checkout button can be replayed. |
 | Bonuses | Verified Hindi and Hinglish requests, a two-browser group order, expired and revoked invitations, and suggestions based on the time in India. Voice API fixtures exercise unsupported input, denied permission, duplicate results, spoken replies and muting. Physical microphone and speaker performance remains unverified. The time-of-day option covers the brief's time or weather requirement. |
 | Engineering | Local startup and a Docker build passed. The Docker image served compiled assets, streamed a Genie response, seeded PostgreSQL, placed a simulated MCP order and recovered it after a restart. The Docker smoke test simulated a Northflank hostname. A local WebSocket bridge exercised the Neon driver separately. GitHub visibility was checked separately. A public deployment, public MCP access, CI run on GitHub and the evaluator's hidden tests remain unverified. |
 

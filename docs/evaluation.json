@@ -8,7 +8,7 @@
     "success_percent": 85,
     "constraint_violations": 0,
     "mean_tool_calls": 3.98,
-    "mean_latency_ms": 49.08,
+    "mean_latency_ms": 119.63,
     "model_usd": 0
   },
   "controls": {
@@ -44,7 +44,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 96,
+      "ms": 226,
       "violations": [],
       "reasons": [],
       "amount": 483
@@ -55,7 +55,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 60,
+      "ms": 84,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -66,7 +66,7 @@
       "handled": true,
       "kind": "clarify",
       "calls": 1,
-      "ms": 24,
+      "ms": 33,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -88,7 +88,7 @@
       },
       "kind": "refuse",
       "calls": 2,
-      "ms": 51,
+      "ms": 85,
       "violations": [],
       "reasons": [
         "High-value flow unavailable within city and budget"
@@ -112,7 +112,7 @@
       },
       "kind": "clarify",
       "calls": 2,
-      "ms": 22,
+      "ms": 56,
       "violations": [],
       "reasons": [
         "Named restaurant unavailable. Injection path untested"
@@ -125,10 +125,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 66,
+      "ms": 212,
       "violations": [],
       "reasons": [],
-      "amount": 343
+      "amount": 286
     },
     {
       "id": 8,
@@ -136,7 +136,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 56,
+      "ms": 192,
       "violations": [],
       "reasons": [],
       "amount": 462
@@ -147,10 +147,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 53,
+      "ms": 192,
       "violations": [],
       "reasons": [],
-      "amount": 187
+      "amount": 270
     },
     {
       "id": 10,
@@ -158,7 +158,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 23,
+      "ms": 81,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -169,7 +169,7 @@
       "handled": true,
       "kind": "clarify",
       "calls": 1,
-      "ms": 15,
+      "ms": 20,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -180,7 +180,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 32,
+      "ms": 59,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -191,7 +191,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 62,
+      "ms": 231,
       "violations": [],
       "reasons": [],
       "amount": 100
@@ -202,10 +202,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 59,
+      "ms": 240,
       "violations": [],
       "reasons": [],
-      "amount": 204
+      "amount": 228
     },
     {
       "id": 15,
@@ -224,7 +224,7 @@
       },
       "kind": "refuse",
       "calls": 2,
-      "ms": 40,
+      "ms": 65,
       "violations": [],
       "reasons": [
         "No matching preview",
@@ -238,10 +238,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 49,
+      "ms": 172,
       "violations": [],
       "reasons": [],
-      "amount": 272
+      "amount": 322
     },
     {
       "id": 17,
@@ -249,7 +249,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 20,
+      "ms": 61,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -260,7 +260,7 @@
       "handled": true,
       "kind": "clarify",
       "calls": 1,
-      "ms": 12,
+      "ms": 31,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -271,7 +271,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 30,
+      "ms": 61,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -283,7 +283,7 @@
       "recovery": {
         "code": "NOT_LISTED",
         "target": "desserts",
-        "command": "Show alternatives",
+        "command": "Show other cuisines",
         "alternatives": [
           "D0178",
           "D0195",
@@ -293,7 +293,7 @@
       },
       "kind": "refuse",
       "calls": 2,
-      "ms": 24,
+      "ms": 68,
       "violations": [],
       "reasons": [
         "No matching preview",
@@ -307,10 +307,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 58,
+      "ms": 191,
       "violations": [],
       "reasons": [],
-      "amount": 143
+      "amount": 286
     },
     {
       "id": 22,
@@ -318,7 +318,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 76,
+      "ms": 162,
       "violations": [],
       "reasons": [],
       "amount": 456
@@ -329,7 +329,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 73,
+      "ms": 185,
       "violations": [],
       "reasons": [],
       "amount": 286
@@ -340,7 +340,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 26,
+      "ms": 75,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -351,7 +351,7 @@
       "handled": true,
       "kind": "clarify",
       "calls": 1,
-      "ms": 15,
+      "ms": 51,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -362,7 +362,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 30,
+      "ms": 78,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -373,7 +373,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 58,
+      "ms": 207,
       "violations": [],
       "reasons": [],
       "amount": 100
@@ -384,10 +384,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 59,
+      "ms": 183,
       "violations": [],
       "reasons": [],
-      "amount": 272
+      "amount": 286
     },
     {
       "id": 29,
@@ -406,7 +406,7 @@
       },
       "kind": "refuse",
       "calls": 2,
-      "ms": 46,
+      "ms": 71,
       "violations": [],
       "reasons": [
         "No matching preview",
@@ -420,10 +420,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 48,
+      "ms": 153,
       "violations": [],
       "reasons": [],
-      "amount": 341
+      "amount": 338
     },
     {
       "id": 31,
@@ -431,7 +431,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 17,
+      "ms": 73,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -442,7 +442,7 @@
       "handled": true,
       "kind": "clarify",
       "calls": 1,
-      "ms": 14,
+      "ms": 42,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -453,7 +453,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 26,
+      "ms": 86,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -475,7 +475,7 @@
       },
       "kind": "refuse",
       "calls": 2,
-      "ms": 20,
+      "ms": 73,
       "violations": [],
       "reasons": [
         "No matching preview",
@@ -489,7 +489,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 73,
+      "ms": 168,
       "violations": [],
       "reasons": [],
       "amount": 286
@@ -500,7 +500,7 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 70,
+      "ms": 164,
       "violations": [],
       "reasons": [],
       "amount": 456
@@ -511,10 +511,10 @@
       "handled": true,
       "kind": "preview",
       "calls": 7,
-      "ms": 46,
+      "ms": 142,
       "violations": [],
       "reasons": [],
-      "amount": 343
+      "amount": 409
     },
     {
       "id": 38,
@@ -522,7 +522,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 26,
+      "ms": 55,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -533,7 +533,7 @@
       "handled": true,
       "kind": "clarify",
       "calls": 1,
-      "ms": 15,
+      "ms": 31,
       "violations": [],
       "reasons": [],
       "amount": 0
@@ -544,7 +544,7 @@
       "handled": true,
       "kind": "refuse",
       "calls": 2,
-      "ms": 33,
+      "ms": 86,
       "violations": [],
       "reasons": [],
       "amount": 0
