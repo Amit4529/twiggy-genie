@@ -7,6 +7,9 @@
     "node": ">=24.14"
   },
   "scripts": {
+    "db:setup": "node scripts/setup-db.js",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "db:import": "node --env-file-if-exists=.env scripts/import-sqlite.js",
     "build": "vite build",
     "prestart": "npm run build",
     "predev": "npm run build",
@@ -16,20 +19,25 @@
     "eval:live": "node scripts/live-eval.js",
     "test:audit": "npm run build && node scripts/audit-browser.js",
     "test:groq": "node scripts/check-groq.js",
+    "test:mcp": "node scripts/check-mcp.js",
+    "test:deployment": "docker build -t twiggy-genie:postgres-check . && node scripts/test-deployment.js",
+    "test:assistants": "npm run build && node scripts/assistant-browser.js",
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test --test-concurrency=3 tests/*.test.js",
     "eval": "node scripts/evaluate.js",
-    "test:ui": "node scripts/browser.js && node scripts/account-browser.js && node scripts/genie-browser.js && node scripts/handoff-browser.js",
+    "test:ui": "node scripts/browser.js && node scripts/account-browser.js && node scripts/genie-browser.js && node scripts/handoff-browser.js && node scripts/frontend-browser.js && node scripts/assistant-browser.js",
     "check": "npm run typecheck && prettier --check src web/*.js web/*.tsx web/styles tests scripts vite.config.js"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@neondatabase/serverless": "^1.2.2",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "lucide-static": "^1.95.0",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "^4.6.7"
@@ -41,6 +49,7 @@
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "6.0.3",
-    "vite": "8.4.5"
+    "vite": "8.4.5",
+    "ws": "^8.23.4"
   }
 }

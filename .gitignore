@@ -7,6 +7,12 @@ GitHub Strategy.md
 !.env.example
 *.sqlite*
 *.db*
+*.dump
+*.backup
+*.pem
+*.key
+.envrc
+pgdata/
 *.log
 coverage/
 test-results/

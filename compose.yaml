@@ -1,0 +1,21 @@
+name: twiggy-genie
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${TWIGGY_PG_ADMIN:?Run npm run db:setup first}
+      TWIGGY_APP_PASSWORD: ${TWIGGY_PG_APP:?Missing app password}
+      TWIGGY_TEST_PASSWORD: ${TWIGGY_PG_TEST:?Missing test password}
+    ports:
+      - "127.0.0.1:55437:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/10-twiggy.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+volumes:
+  pgdata:
