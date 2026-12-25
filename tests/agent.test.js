@@ -27,6 +27,6 @@ test("High-value orders need two separate approvals", async (t) => {
   const first = await say("order 15 paneer biryanis");
   assert.equal(first.kind, "preview", first.text);
   assert.equal((await say("yes")).kind, "extra");
-  assert.equal(h.db.prepare("SELECT count(*) n FROM orders").get().n, 0);
+  assert.equal((await h.db.get("SELECT count(*) n FROM orders")).n, 0);
   assert.equal((await say("yes")).kind, "ordered");
 });

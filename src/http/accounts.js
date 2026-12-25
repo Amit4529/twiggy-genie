@@ -6,10 +6,14 @@ import { atomic, user } from "../db.js";
 import { updateProfile } from "../cart.js";
 import { accountRoutes } from "../account-data.js";
 import { check } from "../errors.js";
+import { authenticateLink } from "../mcp/links.js";
 const cookie = "twiggy_session";
 const options = {
   httpOnly: true,
-  secure: process.env.SECURE_COOKIE === "1",
+  secure:
+    process.env.NODE_ENV === "production" ||
+    process.env.SECURE_COOKIE === "1" ||
+    !!(process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL),
   sameSite: "strict",
   path: "/",
 };
@@ -20,48 +24,44 @@ export function accounts(app, db) {
     standardHeaders: true,
     legacyHeaders: false,
   });
-  app.get("/api/options", (_, res) => {
+  app.get("/api/options", async (_, res) => {
     const cuisines = Object.fromEntries(
       Object.keys(cities).map((c) => [c, []]),
     );
     const terms = {};
-    for (const r of db
-      .prepare(
-        "SELECT city,cuisine FROM restaurants WHERE is_open=1 GROUP BY city,cuisine ORDER BY min(id)",
-      )
-      .all()) {
+    for (const r of await db.all(
+      "SELECT city,cuisine FROM restaurants WHERE is_open=1 GROUP BY city,cuisine ORDER BY min(id)",
+    )) {
       cuisines[r.city]?.push(r.cuisine);
     }
-    for (const { cuisine, name } of db
-      .prepare(
-        "SELECT DISTINCT r.cuisine,d.name FROM dishes d JOIN restaurants r ON d.restaurant_id=r.id WHERE r.is_open=1",
-      )
-      .all()) {
+    for (const { cuisine, name } of await db.all(
+      "SELECT DISTINCT r.cuisine,d.name FROM dishes d JOIN restaurants r ON d.restaurant_id=r.id WHERE r.is_open=1",
+    )) {
       const labels = (terms[cuisine] ??= []);
       for (const term of ["Dosa", "Idli", "Chicken", "Rice", "Chole", "Paneer"])
         if (name.includes(term) && !labels.includes(term)) labels.push(term);
     }
     res.json({ cities, allergens, cuisines, terms });
   });
-  app.post("/api/session", limit, (req, res) => {
+  app.post("/api/session", limit, async (req, res) => {
     const token = req
       .get("cookie")
       ?.match(/(?:^|;\s*)twiggy_session=([\w-]+)/)?.[1];
     if (token) {
       try {
-        identify(db, token);
+        await identify(db, token);
         return res.json({ ok: true });
       } catch (error) {
         if (error.status !== 401) throw error;
       }
     }
-    const guest = create(db, guestProfile, "guest");
+    const guest = await create(db, guestProfile, "guest");
     res
       .cookie(cookie, guest, { ...options, maxAge: 86400000 })
       .json({ ok: true });
   });
-  app.post("/api/eval/token", limit, (req, res) =>
-    res.json({ token: create(db, req.body) }),
+  app.post("/api/eval/token", limit, async (req, res) =>
+    res.json({ token: await create(db, req.body) }),
   );
   for (const [path, fn] of Object.entries({ signup, login })) {
     app.post("/api/" + path, limit, async (req, res) => {
@@ -74,9 +74,10 @@ export function accounts(app, db) {
         .json({ ok: true });
     });
   }
-  app.use(["/api", "/mcp"], (req, res, next) => {
+  app.use(["/api", "/mcp"], async (req, res, next) => {
     const bearer = req.get("authorization");
-    if (bearer || req.baseUrl === "/mcp") {
+    const mcp = req.baseUrl.toLowerCase() === "/mcp";
+    if (bearer || mcp) {
       check(
         /^Bearer [\w-]+$/i.test(bearer ?? ""),
         "AUTH",
@@ -84,36 +85,45 @@ export function accounts(app, db) {
         401,
       );
       req.token = bearer.slice(7);
+      if (mcp && /^tw_[\w-]{43}$/.test(req.token)) {
+        req.assistant = await authenticateLink(
+          db,
+          digest(req.token),
+          req.mcpOrigin + "/mcp",
+        );
+        req.uid = req.assistant.owner;
+        return next();
+      }
     } else
       req.token = req
         .get("cookie")
         ?.match(/(?:^|;\s*)twiggy_session=([\w-]+)/)?.[1];
-    req.uid = identify(db, req.token);
+    req.uid = await identify(db, req.token);
     next();
   });
   accountRoutes(app, db);
-  app.post("/api/logout", (req, res) => {
-    db.prepare("DELETE FROM sessions WHERE hash=?").run(digest(req.token));
+  app.post("/api/logout", async (req, res) => {
+    await db.run("DELETE FROM sessions WHERE hash=$1", digest(req.token));
     res.clearCookie(cookie, options).json({ ok: true });
   });
-  app.get("/api/me", (req, res) => {
-    const { email, display_name, profile, kind, invite, invite_expires } = user(
-      db,
-      req.uid,
-    );
+  app.get("/api/me", async (req, res) => {
+    const { email, display_name, profile, kind, invite, invite_expires } =
+      await user(db, req.uid);
     res.json({
       email,
       name: display_name,
       profile,
       kind,
       profileVersion: digest(JSON.stringify(profile)),
-      savedCartOnHold: !!db
-        .prepare("SELECT 1 FROM city_carts WHERE owner=? AND city=?")
-        .get(req.uid, profile.city),
+      savedCartOnHold: !!(await db.get(
+        "SELECT 1 FROM city_carts WHERE owner=$1 AND city=$2",
+        req.uid,
+        profile.city,
+      )),
       sharing: !!invite && invite_expires > Date.now(),
     });
   });
-  app.put("/api/me", (req, res) =>
-    res.json(atomic(db, () => updateProfile(db, req.uid, req.body))),
+  app.put("/api/me", async (req, res) =>
+    res.json(await atomic(db, () => updateProfile(db, req.uid, req.body))),
   );
 }

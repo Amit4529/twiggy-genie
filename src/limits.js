@@ -9,12 +9,12 @@ export function stricter(a, b) {
 
 // The active draft belongs to the diner and delivery city. A browser refresh,
 // a different MCP client or an expired chat session must not drop a disclosure.
-export function draft(db, u) {
-  const row = db
-    .prepare(
-      "SELECT constraints_json FROM order_limits WHERE owner=? AND city=?",
-    )
-    .get(u.id, u.profile.city);
+export async function draft(db, u) {
+  const row = await db.get(
+    "SELECT constraints_json FROM order_limits WHERE owner=$1 AND city=$2",
+    u.id,
+    u.profile.city,
+  );
   return row ? JSON.parse(row.constraints_json) : { avoid: [] };
 }
 
@@ -30,33 +30,40 @@ export function mergeDraft(saved, input) {
           : Math.min(saved.limit, input.limit),
   };
 }
-function storeDraft(db, u, next) {
-  db.prepare(
-    "INSERT OR REPLACE INTO order_limits(owner,city,constraints_json) VALUES(?,?,?)",
-  ).run(u.id, u.profile.city, JSON.stringify(next));
-  db.prepare("DELETE FROM previews WHERE owner=?").run(u.id);
+async function storeDraft(db, u, next) {
+  await db.run(
+    "INSERT INTO order_limits(owner,city,constraints_json) VALUES($1,$2,$3) ON CONFLICT(owner,city) DO UPDATE SET constraints_json=excluded.constraints_json",
+    u.id,
+    u.profile.city,
+    JSON.stringify(next),
+  );
+  await db.run("DELETE FROM previews WHERE owner=$1", u.id);
 }
 
 export function restrict(db, u, input) {
   if (!input.avoid.length && !input.diet && input.limit === undefined)
     return draft(db, u);
-  return atomic(db, () => {
-    const saved = draft(db, u);
+  return atomic(db, async () => {
+    await db.run("SELECT id FROM users WHERE id=$1 FOR UPDATE", u.id);
+    const saved = await draft(db, u);
     const next = mergeDraft(saved, input);
-    if (JSON.stringify(saved) !== JSON.stringify(next)) storeDraft(db, u, next);
+    if (JSON.stringify(saved) !== JSON.stringify(next))
+      await storeDraft(db, u, next);
     return next;
   });
 }
 
-export function endDraft(db, u) {
-  db.prepare("DELETE FROM order_limits WHERE owner=? AND city=?").run(
+export async function endDraft(db, u) {
+  await db.run("DELETE FROM budget_proposals WHERE owner=$1", u.id);
+  await db.run(
+    "DELETE FROM order_limits WHERE owner=$1 AND city=$2",
     u.id,
     u.profile.city,
   );
 }
 
-export function checkDraft(db, u, cart, quotedLimit) {
-  const active = draft(db, u);
+export async function checkDraft(db, u, cart, quotedLimit) {
+  const active = await draft(db, u);
   check(
     !active.limit || cart.total <= active.limit,
     "BUDGET",
@@ -81,7 +88,7 @@ export function checkDraft(db, u, cart, quotedLimit) {
   // Persist a dish-specific cap in the same transaction as the successful
   // cart edit. A failed lookup must leave the previous order budget intact.
   if (quotedLimit < Math.min(active.limit ?? Infinity, u.profile.budget)) {
-    storeDraft(db, u, { ...active, limit: quotedLimit });
+    await storeDraft(db, u, { ...active, limit: quotedLimit });
   }
 }
 

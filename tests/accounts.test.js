@@ -40,7 +40,7 @@ test("Sign up, reject duplicate and wrong password, log in and revoke session", 
   assert.equal(me.email, credentials.email);
   assert.equal(me.password, undefined);
   assert.notEqual(
-    h.db.prepare("SELECT password FROM users").get().password,
+    (await h.db.get("SELECT password FROM users")).password,
     credentials.password,
   );
   await fetch(h.base + "/api/logout", { method: "POST", headers });
@@ -51,8 +51,8 @@ test("Every evaluation profile issues a fresh isolated identity", async (t) => {
   t.after(h.close);
   const first = await h.issue(),
     second = await h.issue();
-  assert.notEqual(identify(h.db, first), identify(h.db, second));
-  h.db.prepare("UPDATE sessions SET expires=0 WHERE hash=?").run(digest(first));
+  assert.notEqual(await identify(h.db, first), await identify(h.db, second));
+  await h.db.run("UPDATE sessions SET expires=0 WHERE hash=$1", digest(first));
   assert.equal((await h.post("/api/tools/view_cart", {}, first)).status, 401);
   assert.equal((await h.post("/api/tools/view_cart", {}, second)).status, 200);
   for (const extra of [

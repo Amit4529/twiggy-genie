@@ -19,7 +19,8 @@ export function publicError(e) {
     };
   if (e.type === "entity.parse.failed" || e.type === "entity.too.large")
     return { code: "INPUT", message: "Send a valid, small JSON body." };
-  console.error(e);
+  // PostgreSQL error details can include a full account row or SQL parameters.
+  console.error("Request failed", e.name, e.code ?? "UNKNOWN");
   return {
     code: "INTERNAL",
     message: "Something went wrong. Please check the cart before retrying.",

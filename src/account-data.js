@@ -2,45 +2,48 @@ import { check } from "./errors.js";
 import { rid } from "./mcp/types.js";
 import { atomic } from "./db.js";
 
-export function favorites(db, id) {
-  return db
-    .prepare(
-      "SELECT restaurant_id FROM favorites WHERE owner=? ORDER BY saved_at DESC",
+export async function favorites(db, id) {
+  return (
+    await db.all(
+      "SELECT restaurant_id FROM favorites WHERE owner=$1 ORDER BY saved_at DESC",
+      id,
     )
-    .all(id)
-    .map((r) => r.restaurant_id);
+  ).map((r) => r.restaurant_id);
 }
 export function accountRoutes(app, db) {
-  app.get("/api/favorites", (req, res) => res.json(favorites(db, req.uid)));
-  app.put("/api/favorites/:restaurant", (req, res) => {
+  app.get("/api/favorites", async (req, res) =>
+    res.json(await favorites(db, req.uid)),
+  );
+  app.put("/api/favorites/:restaurant", async (req, res) => {
     const key = rid.parse(req.params.restaurant);
     check(
-      db.prepare("SELECT id FROM restaurants WHERE id=?").get(key),
+      await db.get("SELECT id FROM restaurants WHERE id=$1", key),
       "RESTAURANT",
       "Restaurant not found.",
       404,
     );
-    db.prepare("INSERT OR IGNORE INTO favorites VALUES (?,?,?)").run(
+    await db.run(
+      "INSERT INTO favorites VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
       req.uid,
       key,
       Date.now(),
     );
-    res.json(favorites(db, req.uid));
+    res.json(await favorites(db, req.uid));
   });
-  app.delete("/api/favorites/:restaurant", (req, res) => {
+  app.delete("/api/favorites/:restaurant", async (req, res) => {
     const key = rid.parse(req.params.restaurant);
-    db.prepare("DELETE FROM favorites WHERE owner=? AND restaurant_id=?").run(
+    await db.run(
+      "DELETE FROM favorites WHERE owner=$1 AND restaurant_id=$2",
       req.uid,
       key,
     );
-    res.json(favorites(db, req.uid));
+    res.json(await favorites(db, req.uid));
   });
-  app.get("/api/conversation", (req, res) => {
-    const rows = db
-      .prepare(
-        "SELECT request,response FROM conversation WHERE owner=? ORDER BY id DESC LIMIT 20",
-      )
-      .all(req.uid);
+  app.get("/api/conversation", async (req, res) => {
+    const rows = await db.all(
+      "SELECT request,response FROM conversation WHERE owner=$1 ORDER BY id DESC LIMIT 20",
+      req.uid,
+    );
     res.json(
       rows.reverse().flatMap((row) => [
         { user: true, text: row.request, archived: true },
@@ -49,14 +52,20 @@ export function accountRoutes(app, db) {
     );
   });
 }
-export function remember(db, id, request, response) {
+export async function remember(db, id, request, response) {
   // History is read-only text. No preview IDs, tool arguments or actionable buttons.
-  atomic(db, () => {
-    db.prepare(
-      "INSERT INTO conversation(owner,request,response,created_at) VALUES(?,?,?,?)",
-    ).run(id, request, response, Date.now());
-    db.prepare(
-      "DELETE FROM conversation WHERE owner=? AND id NOT IN (SELECT id FROM conversation WHERE owner=? ORDER BY id DESC LIMIT 20)",
-    ).run(id, id);
+  await atomic(db, async () => {
+    await db.run(
+      "INSERT INTO conversation(owner,request,response,created_at) VALUES($1,$2,$3,$4)",
+      id,
+      request,
+      response,
+      Date.now(),
+    );
+    await db.run(
+      "DELETE FROM conversation WHERE owner=$1 AND id NOT IN (SELECT id FROM conversation WHERE owner=$2 ORDER BY id DESC LIMIT 20)",
+      id,
+      id,
+    );
   });
 }

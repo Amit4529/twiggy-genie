@@ -42,6 +42,6 @@ test("Shared links enforce both diets, hide private details and expire", async (
     (await (await h.post("/api/tools/view_cart", {}, other)).json()).total,
     0,
   );
-  h.db.exec("UPDATE users SET invite_expires=1");
+  await h.db.run("UPDATE users SET invite_expires=1");
   assert.equal((await get()).status, 404);
 });

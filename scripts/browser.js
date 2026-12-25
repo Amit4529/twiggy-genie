@@ -86,5 +86,5 @@ try {
   assert.deepEqual(failures, []);
 } finally {
   await browser.close();
-  h.close();
+  await h.close();
 }

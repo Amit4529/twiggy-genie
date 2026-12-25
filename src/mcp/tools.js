@@ -9,9 +9,14 @@ const tool = (description, inputSchema, outputSchema) => ({
 });
 export const tools = {
   search_restaurants: tool(
-    "Search your delivery city. Open by default. Filters apply to the same dish. rank_by sorts restaurants and dishes, open first. Quote offer.price (INR) with offer.eta_minutes for its dish. This is the cheapest match unless ranking by eta, when min_price may refer to another dish. Use get_menu for details.",
+    "Search your delivery city. Supply restaurant_name for an exact kitchen, portions and max_total for an entire order. max_price is per portion. When empty, explain guidance.message and ask before changing constraints or using another listing. Open by default. Filters apply to the same dish. rank_by sorts restaurants and dishes, open first. Quote offer.price (INR) with offer.eta_minutes for its dish. This is the cheapest match unless ranking by eta, when min_price may refer to another dish. Use get_menu for details.",
     t.filters,
     t.results,
+  ),
+  manage_budget: tool(
+    "View the saved and active order limits. Only propose a new saved budget when explicitly requested. Show the impact and obtain independent user approval for that exact amount before confirm. Send the same budget and the private approval_id within two minutes, or cancel. Never use checkout consent for a budget change.",
+    t.budgetAction,
+    t.budgetResult,
   ),
   get_menu: tool(
     "Show dietary matches with listed allergens and ETA. Check total against budget.",

@@ -5,7 +5,10 @@ export async function connect(url, token) {
   const client = new Client({ name: "genie", version: "1.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(url), {
-      requestInit: { headers: { Authorization: "Bearer " + token } },
+      requestInit: {
+        redirect: "error",
+        headers: { Authorization: "Bearer " + token },
+      },
     }),
   );
   return client;

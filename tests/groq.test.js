@@ -135,9 +135,10 @@ test("A changed price or concurrent cart edit invalidates old suggestions", asyn
     answer({ dish: "dosa" }),
   ]);
   const options = await say("Show me dosa");
-  h.db
-    .prepare("UPDATE dishes SET price=price+10 WHERE id=?")
-    .run(options.options[0].id);
+  await h.db.run(
+    "UPDATE dishes SET price=price+10 WHERE id=$1",
+    options.options[0].id,
+  );
   assert.equal((await say("add first")).kind, "refuse");
   assert.equal((await tool("view_cart")).total, 0);
   const again = await say("show me dosa");

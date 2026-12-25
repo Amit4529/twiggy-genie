@@ -44,6 +44,9 @@ export const filters = z.strictObject({
   city: z.string().max(60).optional(),
   query: z.string().max(128).optional(),
   dish_only: z.boolean().optional(),
+  restaurant_name: z.string().trim().min(1).max(100).optional(),
+  portions: positive.max(99).optional(),
+  max_total: price.optional(),
   exclude_dish_id: did.optional(),
   veg_type: z.enum(["veg", "nonveg", "egg"]).optional(),
   cuisine: z.string().max(60).optional(),
@@ -59,7 +62,35 @@ export const filters = z.strictObject({
   include_closed: z.boolean().optional(),
   rank_by: z.enum(["rating", "price", "eta"]).optional(),
 });
-export const results = z.object({ restaurants: z.array(summary) });
+const costs = z.object({
+  minimum_total: price,
+  shortfall: price,
+  affordable_portions: price,
+});
+export const results = z.object({
+  restaurants: z.array(summary),
+  guidance: costs
+    .partial()
+    .extend({
+      code: z.enum([
+        "CITY",
+        "CLOSED",
+        "UNKNOWN_RESTAURANT",
+        "BUDGET",
+        "ETA",
+        "NOT_LISTED",
+        "DIETARY",
+        "FILTERS",
+      ]),
+      message: z.string(),
+      limit: price,
+      portions: positive,
+      minimum_eta: positive.optional(),
+      alternative: costs.optional(),
+      suggested_restaurant: z.object({ id: rid, name: z.string() }).optional(),
+    })
+    .optional(),
+});
 export const menu = z.object({ restaurant, dishes: z.array(dish) });
 const guard = z
   .strictObject({
@@ -98,6 +129,31 @@ function variants(shape, choices) {
     )
     .meta({ oneOf });
 }
+const budget = positive.max(1000000);
+const approval_id = z.string().min(24).max(128);
+export const budgetAction = variants(
+  {
+    mode: z.enum(["view", "propose", "confirm", "cancel"]),
+    budget: budget.optional(),
+    approval_id: approval_id.optional(),
+  },
+  [
+    z.strictObject({ mode: z.literal("view") }),
+    z.strictObject({ mode: z.literal("propose"), budget }),
+    z.strictObject({ mode: z.literal("cancel"), approval_id }),
+    z.strictObject({ mode: z.literal("confirm"), approval_id, budget }),
+  ],
+);
+export const budgetResult = z.object({
+  status: z.enum(["current", "pending", "updated", "cancelled"]),
+  saved_budget: budget,
+  order_limit: budget,
+  revision: price,
+  message: z.string(),
+  proposed_budget: budget.optional(),
+  approval_id: approval_id.optional(),
+  expires_at: positive.optional(),
+});
 const revision = price.optional();
 const amount = positive.max(99);
 const line = { dish_id: did, revision };
@@ -150,7 +206,12 @@ export const cart = z.object({
   revision: price,
 });
 export const confirmation = z.string().min(1).max(128);
+const approval = {
+  approval_url: z.url().optional(),
+  approval_message: z.string().optional(),
+};
 export const preview = cart.extend({
+  ...approval,
   confirmation_id: confirmation,
   expires_at: positive,
   requires_second_confirmation: z.boolean(),
@@ -163,6 +224,7 @@ export const order = cart.extend({
   status: z.enum([...stages, "CANCELLED"]),
 });
 const repeat = z.strictObject({
+  ...approval,
   total: positive.min(2001),
   requires_second_confirmation: z.literal(true),
   confirmation_id: confirmation,
@@ -171,6 +233,7 @@ const repeat = z.strictObject({
 export const placed = variants(
   {
     ...order.partial().shape,
+    ...approval,
     total: price,
     requires_second_confirmation: z.literal(true).optional(),
     confirmation_id: confirmation.optional(),

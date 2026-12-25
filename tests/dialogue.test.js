@@ -98,5 +98,5 @@ test("A semantic search is read-only and a model tool call cannot authorize chec
   const b = await say("whatever you like");
   assert.equal(b.kind, "clarify");
   assert.equal(b.engine, "invalid");
-  assert.equal(h.db.prepare("SELECT count(*) n FROM orders").get().n, 0);
+  assert.equal((await h.db.get("SELECT count(*) n FROM orders")).n, 0);
 });

@@ -54,7 +54,7 @@ export function chat(db, provider) {
         send({ tool: name });
         return callTool(client, name, args);
       };
-      const account = user(db, req.uid);
+      const account = await user(db, req.uid);
       const profileKey = JSON.stringify(account.profile);
       if (state.profileKey !== profileKey) {
         state = { busy: true, until: state.until, profileKey };
@@ -65,11 +65,12 @@ export function chat(db, provider) {
       if (
         state.pending &&
         state.receipt &&
-        !db
-          .prepare(
-            "SELECT 1 FROM previews WHERE owner=? AND id=? AND expires>?",
-          )
-          .get(req.uid, state.pending, Date.now())
+        !(await db.get(
+          "SELECT 1 FROM previews WHERE owner=$1 AND id=$2 AND expires>$3",
+          req.uid,
+          state.pending,
+          Date.now(),
+        ))
       ) {
         state.receipt.expires_at = 0;
       }
@@ -95,16 +96,27 @@ export function chat(db, provider) {
         state,
         call,
         account.display_name,
-        vocabulary(db),
+        await vocabulary(db),
         infer,
         reviewed,
         (input) => restrict(db, account, input),
       );
-      if (browserReview && (result.preview || result.kind === "switch"))
+      if (result.kind === "budget_updated") {
+        state.profileKey = JSON.stringify({
+          ...account.profile,
+          budget: result.budget,
+        });
+        result.profileVersion = digest(state.profileKey);
+      }
+      if (
+        browserReview &&
+        (result.preview || result.kind === "switch" || result.kind === "budget")
+      )
         result.reviewId = state.reviewId = randomUUID();
       else if (browserReview) state.reviewId = null;
       result.engine = engine;
-      if (account.kind === "member") remember(db, req.uid, text, result.text);
+      if (account.kind === "member")
+        await remember(db, req.uid, text, result.text);
       for (const part of result.text.match(/.{1,22}(?:\s+|$)|\S+\s*/g) ?? []) {
         send({ delta: part });
         if (process.env.STREAM_DELAY !== "0")
@@ -131,7 +143,7 @@ export function chat(db, provider) {
   };
   handler.info = (_req, res) =>
     res.json({ configured: provider?.configured() ?? false });
-  handler.clear = (req, res) => {
+  handler.clear = async (req, res) => {
     const prefix = digest(req.token) + ":";
     const conversations = [...sessions].filter(([key]) =>
       key.startsWith(prefix),
@@ -144,13 +156,14 @@ export function chat(db, provider) {
     );
     for (const [key, state] of conversations) {
       if (state.pending)
-        db.prepare("DELETE FROM previews WHERE owner=? AND id=?").run(
+        await db.run(
+          "DELETE FROM previews WHERE owner=$1 AND id=$2",
           req.uid,
           state.pending,
         );
       sessions.delete(key);
     }
-    db.prepare("DELETE FROM conversation WHERE owner=?").run(req.uid);
+    await db.run("DELETE FROM conversation WHERE owner=$1", req.uid);
     res.json({ ok: true });
   };
   return handler;

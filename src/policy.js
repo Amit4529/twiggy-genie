@@ -42,6 +42,8 @@ export function checkTotal(total, p) {
       total +
       " exceeds the ₹" +
       p.budget +
-      " budget. Reduce the quantity or update your budget in your profile.",
+      " budget by ₹" +
+      (total - p.budget) +
+      ". Reduce the quantity or request a saved budget change with manage_budget.",
   );
 }

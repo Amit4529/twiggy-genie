@@ -1,17 +1,22 @@
+import { catalogLabel } from "../catalog-label.js";
 import { dishes } from "../seed.js";
 
 // A price, a diet or a quantity can qualify a dish but cannot identify one.
 // Keep unrecognized nouns so "paneer momos" cannot degrade into "paneer".
 function words(list) {
   return new Set(
-    list.flatMap((d) => d.name.toLowerCase().match(/[a-z]+/g) ?? []),
+    list
+      .filter((d) => catalogLabel(d.name))
+      .flatMap((d) => d.name.toLowerCase().match(/[a-z]+/g) ?? []),
   );
 }
 const seedWords = words([...dishes.values()]);
-export function vocabulary(db) {
+export async function vocabulary(db) {
   return {
-    words: words(db.prepare("SELECT DISTINCT name FROM dishes").all()),
-    restaurants: db.prepare("SELECT id,name,is_open FROM restaurants").all(),
+    words: words(await db.all("SELECT DISTINCT name FROM dishes")),
+    restaurants: (
+      await db.all("SELECT id,name,is_open,city FROM restaurants")
+    ).filter((r) => catalogLabel(r.name)),
   };
 }
 const context = new Set(

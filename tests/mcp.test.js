@@ -11,7 +11,19 @@ test("Streamable HTTP discovery, isolation and single-use checkout", async (t) =
   t.after(() => Promise.all([a.close(), b.close()]));
   const call = (name, args) => callTool(a, name, args);
   const { tools } = await a.listTools();
-  assert.equal(tools.length, 10);
+  assert.deepEqual(tools.map((t) => t.name).sort(), [
+    "add_to_cart",
+    "cancel_order",
+    "edit_cart",
+    "get_menu",
+    "list_orders",
+    "manage_budget",
+    "place_order",
+    "preview_order",
+    "search_restaurants",
+    "track_order",
+    "view_cart",
+  ]);
   assert.ok(tools.every((x) => x.inputSchema && x.outputSchema));
   assert.equal(
     (await call("get_menu", { restaurant_id: "R001" })).dishes[0].id,

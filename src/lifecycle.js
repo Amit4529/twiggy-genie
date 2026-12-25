@@ -22,23 +22,22 @@ function present(row) {
     ...JSON.parse(row.snapshot),
   };
 }
-export function history(db, id, { order_prefix, city } = {}) {
-  const prefix = order_prefix ? " AND substr(id,1,8)=?" : "";
-  const scope = city ? " AND json_extract(snapshot,'$.restaurant.city')=?" : "";
-  return db
-    .prepare(
-      "SELECT * FROM orders WHERE owner=?" +
-        prefix +
-        scope +
-        " ORDER BY placed DESC, rowid DESC LIMIT 30",
-    )
-    .all(id, ...(order_prefix ? [order_prefix] : []), ...(city ? [city] : []))
-    .map(present);
+export async function history(db, id, { order_prefix, city } = {}) {
+  const rows = await db.all(
+    "SELECT * FROM orders WHERE owner=$1 AND ($2::text IS NULL OR substr(id,1,8)=$2) AND ($3::text IS NULL OR snapshot #>> '{restaurant,city}'=$3) ORDER BY placed DESC,sequence_no DESC LIMIT 30",
+    id,
+    order_prefix ?? null,
+    city ?? null,
+  );
+  return rows.map(present);
 }
-export function track(db, id, orderId, cancel = false) {
-  const row = db
-    .prepare("SELECT * FROM orders WHERE owner=? AND id=?")
-    .get(id, orderId);
+
+export async function track(db, id, orderId, cancel = false) {
+  const row = await db.get(
+    "SELECT * FROM orders WHERE owner=$1 AND id=$2",
+    id,
+    orderId,
+  );
   check(row, "ORDER", "Order not found.", 404);
   if (cancel && !row.cancelled) {
     check(
@@ -46,7 +45,8 @@ export function track(db, id, orderId, cancel = false) {
       "TOO_LATE",
       "The kitchen has already started this order.",
     );
-    db.prepare("UPDATE orders SET cancelled=1 WHERE id=? AND owner=?").run(
+    await db.run(
+      "UPDATE orders SET cancelled=1 WHERE id=$1 AND owner=$2",
       orderId,
       id,
     );
