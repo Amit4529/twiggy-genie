@@ -99,6 +99,9 @@ try {
     1,
     "Delayed chat, hidden consent and late voice result",
     async (p) => {
+      // Start with a short screen. Resizing an open chat intentionally scrolls
+      // to the latest message on the next frame, racing a manual scroll.
+      await p.setViewportSize({ width: 390, height: 450 });
       await home(p);
       const delayed = await hold(p, "chat");
       await ask(p, "Order a dosa");
@@ -110,7 +113,6 @@ try {
       await ask(p, "yes");
       const yes = p.locator("[data-ask=yes]");
       await yes.waitFor();
-      await p.setViewportSize({ width: 390, height: 550 });
       await p.locator(".body").evaluate((el) => (el.scrollTop = 0));
       assert.ok(
         await yes.evaluate(
@@ -118,8 +120,13 @@ try {
             el.getBoundingClientRect().top >=
             document.querySelector(".body").getBoundingClientRect().bottom,
         ),
+        "The confirmation must be fully below the visible chat before replying",
       );
-      await ask(p, "yes", "#chat-form");
+      const [reply] = await Promise.all([
+        p.waitForRequest("**/api/chat"),
+        ask(p, "yes", "#chat-form"),
+      ]);
+      assert.equal(reply.postDataJSON().reviewId, null);
       await p.locator(".user").filter({ hasText: "yes" }).nth(1).waitFor();
       await yes.waitFor();
       await p.setViewportSize({ width: 390, height: 844 });
