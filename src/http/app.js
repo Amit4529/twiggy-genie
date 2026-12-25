@@ -6,7 +6,6 @@ import { mcpEndpoint } from "../mcp/server.js";
 import { oauthRoutes } from "../mcp/oauth.js";
 import { connectionRoutes } from "./connections.js";
 import { check, publicError } from "../errors.js";
-import { fileURLToPath } from "node:url";
 export function build(db, agent) {
   const app = express();
   if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
@@ -23,7 +22,7 @@ export function build(db, agent) {
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
       });
-      res.sendFile(fileURLToPath(new URL("./space.html", import.meta.url)));
+      res.sendFile("space.html", { root: import.meta.dirname });
     });
   }
   app.use(
