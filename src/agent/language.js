@@ -24,6 +24,7 @@ function portions(s) {
   // Strip units before extracting the count. A rating, ETA or rupee amount
   // cannot be interpreted as a portion count, even after "for".
   const source = s
+    .replace(spiceLevel, " ")
     .replace(
       /\b(?:rated|rating|above|over)\s+(?:(?:above|over) )?\d+(?:\.\d+)?|\b\d+(?:\.\d+)?\+?\s*stars?\b/g,
       " ",
@@ -61,7 +62,7 @@ export function normalize(input) {
     .replace(/[‘’]/g, "'")
     .trim()
     .replace(
-      /^(?:(?:hey+|hell+o+|hi+|namaste|good (?:morning|afternoon|evening))\b[\s,!.:-]*)?(?:twiggy\s+)?(?:genie|jenny|jennie|geni|geny|ginny|jeannie)\b[\s,!.:-]*/,
+      /^(?:(?:hey+|hell+o+|hi+|namaste|good (?:morning|afternoon|evening))\b[\s,!.:-]*)?(?:twiggy\s+)?(?:genie|jini|jinni|jeeni|jenny|jennie|geni|geny|ginny|jeannie)\b[\s,!.:-]*/,
       "",
     )
     .replace(
@@ -122,6 +123,8 @@ const allergyPatterns = {
   tree_nut: "tree[ _-]?nuts?|cashews?|almonds?",
   gluten: "gluten|wheat",
 };
+const spiceLevel =
+  /\bspice level (?:of )?(\d+)(?:\s*\/\s*5|\s+out of 5)?\b(?![./]\d)/g;
 const noSpice =
   /\b(?:(?:no|zero|without|no added|without any) (?:spice|spices|chilli|chili|heat)|spice[- ]free|bilkul (?:teekha|spicy) nahi|spice level (?:0|zero))\b/g;
 const allergenName =
@@ -135,7 +138,19 @@ const allergySequence = new RegExp(
   "g",
 );
 export function parseRequest(text, p, vocab) {
-  const s = normalize(text);
+  const commands = {
+    "/help": "help",
+    "/budget": "show my budget",
+    "/orders": "show my orders",
+    "/cart": "what is in my cart",
+    "/track": "track my order",
+    "/review": "review cart",
+    "/restaurants": "show restaurants",
+  };
+  const normalized = normalize(text);
+  const s = Object.hasOwn(commands, normalized)
+    ? commands[normalized]
+    : normalized;
   const question =
     /^(?:is|are|does|do you (?:have|sell|serve)|can i (?:see|check)|how (?:much|spicy|long)|what(?:'s| is)|which|tell me (?:about|if))\b/.test(
       s,
@@ -209,14 +224,25 @@ export function parseRequest(text, p, vocab) {
     filters.min_rating =
       Number(rating[1]) + (/above|over/.test(rating[0]) ? 0.001 : 0);
   if (eta !== undefined) filters.max_eta_minutes = eta;
-  if (s.match(noSpice)) {
+  const levels = [...s.matchAll(spiceLevel)].map((m) => Number(m[1]));
+  const kick = /\bwith (?:a )?(?:serious |real )?kick\b/.test(s);
+  if (levels.length) {
+    filters.min_spice = filters.max_spice = levels[0];
+    cleaned = cleaned.replace(spiceLevel, " ");
+  } else if (s.match(noSpice)) {
     filters.max_spice = 0;
     cleaned = cleaned.replace(noSpice, " ");
+  } else if (/\b(?:medium (?:spicy|spice)|moderately spicy)\b/.test(s)) {
+    filters.min_spice = filters.max_spice = 3;
+    cleaned = cleaned.replace(/\b(?:medium|moderately) (?=spic)/g, "");
   } else if (
-    /\b(mild|less spicy|not spicy|kam spicy|low spice|non spicy)\b/.test(s)
+    /\b(mild|less spicy|not (?:(?:too|very|that) )?spicy|kam spicy|low spice|non spicy)\b/.test(
+      s,
+    )
   )
     filters.max_spice = 2;
-  else if (/\b(spicy|hot|spice)\b/.test(s)) filters.min_spice = 4;
+  else if (/\b(?:extra|very|super) spicy\b/.test(s)) filters.min_spice = 5;
+  else if (kick || /\b(spicy|hot|spice|fiery)\b/.test(s)) filters.min_spice = 4;
   if (/\b(?:no|without|avoid) nonveg\b/.test(s)) filters.diet = "veg";
   else if (/\bnonveg\b/.test(s)) filters.veg_type = "nonveg";
   if (/\bjain\b/.test(s)) filters.diet = "jain";
@@ -239,9 +265,18 @@ export function parseRequest(text, p, vocab) {
       !/[a-z0-9]/.test(s[start + needle.length] ?? "")
     );
   });
-  const unknownRestaurant = !named && /\bfrom [a-z][a-z ]+ \d+\b/.test(s);
+  const unknownRestaurant =
+    !named && s.match(/\b(?:from|at) ([a-z][a-z ]+ \d+)\b/)?.[1];
+  if (unknownRestaurant) {
+    cleaned = cleaned.replace(unknownRestaurant, "");
+    if (!levels.length && !kick && !/spicy|hot|fiery/.test(cleaned))
+      delete filters.min_spice;
+  }
+  if (named)
+    cleaned = cleaned.replace(/\b(?:the )?menu (?:at|of|from|for)\b/g, " ");
   if (named) cleaned = cleaned.replace(named.name.toLowerCase(), "");
-  if (named && !/spicy|hot/.test(cleaned)) delete filters.min_spice;
+  if (named && !levels.length && !kick && !/spicy|hot|fiery/.test(cleaned))
+    delete filters.min_spice;
   // A preparation detail such as “made from rice batter” is not a second dish.
   // Extract restrictions before removing ingredient descriptions from dish keywords.
   if (question) {
@@ -249,12 +284,22 @@ export function parseRequest(text, p, vocab) {
       /\b(?:how much|how spicy|do you|does|are|in stock|ingredients|allergens|contains?|sell|serve|tell me about|what's|what is|what)\b/g,
       " ",
     );
-    if (/\bhow spicy\b/.test(s)) delete filters.min_spice;
+    if (!levels.length && /\bhow spicy\b/.test(s)) delete filters.min_spice;
   }
-  const dishText = cleaned.replace(
-    /\b(?:made|prepared) (?:with|from|of) (?:fermented |ground |fresh )?(?:rice|lentil|wheat|gram|millet)(?: and (?:rice|lentil|gram))? (?:batter|flour|dough)\b/g,
-    " ",
-  );
+  const dishText = cleaned
+    .replace(/\bi (?:feel|would feel) like (?:having|trying|eating)?\b/g, " ")
+    .replace(
+      /\b(?:what (?:would you |do you )?(?=(?:recommend|suggest)\b)|fiery|with (?:a )?(?:serious |real )?kick|not (?:too |very |that )?(?=spicy)|super (?=spicy))\b/g,
+      " ",
+    )
+    .replace(
+      /\bthinking (?:to|of|about) (?:eat(?:ing)?|hav(?:e|ing)|try(?:ing)?)\b/g,
+      " ",
+    )
+    .replace(
+      /\b(?:made|prepared) (?:with|from|of) (?:fermented |ground |fresh )?(?:rice|lentil|wheat|gram|millet)(?: and (?:rice|lentil|gram))? (?:batter|flour|dough)\b/g,
+      " ",
+    );
   const { query, unresolved } = dishRequest(
     dishText,
     quantityWords,
@@ -279,6 +324,9 @@ export function parseRequest(text, p, vocab) {
   return {
     s,
     ...amounts,
+    invalidSpice:
+      levels.some((level) => level > 5 || level !== levels[0]) ||
+      (levels[0] > 0 && !!cleaned.match(noSpice)),
     negatedDish: [
       ...cleaned.matchAll(
         /\b(?:no|without|avoid|skip|not|don't want|do not want)\s+(?:any\s+)?([a-z]+)\b/g,
@@ -301,6 +349,10 @@ export function parseRequest(text, p, vocab) {
     question,
     browse:
       question ||
-      /^(find|show|search|recommend|suggest|list|what|options|any)\b/.test(s),
+      /^(?:please )?(find|show|search|recommend|suggest|list|what|options|any)\b/.test(
+        s,
+      ) ||
+      (/\b(?:recommend|suggest)\b/.test(s) &&
+        !/\b(?:add|order|buy|get me)\b/.test(s)),
   };
 }

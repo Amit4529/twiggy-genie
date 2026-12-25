@@ -1,3 +1,4 @@
+import { discover } from "./discovery.js";
 import { state, $, icon, panel, button, notice } from "./core.js";
 import { sync } from "./checkout.js";
 import { speak, stopListening } from "./voice.js";
@@ -57,7 +58,7 @@ document.addEventListener("twiggy:view", ({ detail }) => {
 function visibleReview() {
   if (state.view !== "chat" || document.hidden) return null;
   const action = $(
-    '#panel[open] :is([data-ask=yes],[data-ask="replace cart"])',
+    '#panel[open] :is([data-ask=yes],[data-ask="replace cart"],[data-ask^="Confirm budget "])',
   );
   if (!action) return null;
   const bounds = action.getBoundingClientRect();
@@ -108,6 +109,20 @@ export async function send(text) {
         if (ev.result) Object.assign(current, ev.result);
       }
       paint();
+    }
+    if (current.kind === "budget_updated") {
+      state.me.profile.budget = current.budget;
+      state.me.profileVersion = current.profileVersion;
+      state.me.sharing = false;
+      const spicy = document.querySelector(
+        '.ideas [data-ask^="Suggest something spicy"]',
+      );
+      if (spicy) {
+        const cap = Math.min(300, current.budget);
+        spicy.dataset.ask = "Suggest something spicy up to " + cap;
+        spicy.textContent = "Spicy up to ₹" + cap;
+      }
+      void discover().catch((e) => notice(e.message));
     }
     if (!current.kind)
       throw Error(

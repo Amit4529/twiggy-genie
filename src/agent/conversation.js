@@ -1,18 +1,45 @@
 import { quote } from "./quote.js";
 import { quantityWords } from "./language.js";
 import { meal } from "./context.js";
-import { candidates } from "./match.js";
 import { currentDish, fits } from "./model.js";
 
 export function conversation(plan, p, name) {
   const { s } = plan;
-  if (s === "suggest food for now") {
+  if (
+    /^(?:what does (?:spicy|mild|spice level) mean|how (?:do|does) (?:you (?:measure|define|rate) (?:spice|spicy)|(?:the )?spice (?:scale|level) work)|(?:explain|what(?:'s| is| are)) (?:the |your )?spice (?:scale|levels?))$/.test(
+      s,
+    )
+  )
+    return {
+      kind: "chat",
+      text: "Each menu item has a spice level from 0 to 5. I use 0 for no spice, 0–2 for mild, 3 for medium, 4–5 for spicy and 5 for extra spicy. You can also ask for an exact level, such as “show food with spice level 3”.",
+      prompts: [
+        "Show mild food",
+        "Show food with spice level 3",
+        "Show spicy food",
+      ],
+    };
+  if (
+    /^(?:suggest food for now|what (?:(?:do you )?recommend|should i (?:eat|order|try)|can i (?:eat|order|get))|recommend something|suggest something)$/.test(
+      s,
+    )
+  ) {
     plan.timeOfDay = meal().name;
     plan.browse = true;
     plan.specific = true;
     plan.unresolved = "";
     return;
   }
+  if (
+    /^(?:i(?: am|'m|m)? (?:really |very )?hungry|hungry|i want to eat something)$/.test(
+      s,
+    )
+  )
+    return {
+      kind: "clarify",
+      text: `I’ll check menus in ${p.city} within ₹${Math.min(p.budget, plan.limit ?? Infinity)}. What sounds good right now?`,
+      prompts: ["Show spicy food", "Show quick food", "Suggest food for now"],
+    };
   if (
     plan.greeting ||
     /^(how are you|what's up|good morning|hi there|hello there|hey there)$/.test(
@@ -47,10 +74,14 @@ export function conversation(plan, p, name) {
       kind: "chat",
       text: "You’re welcome! I’m here if you need anything else.",
     };
-  if (/^(help|what can you do|how does this work|how can you help me)$/.test(s))
+  if (
+    /^(help|commands|show commands|what can you do|how does this work|how can you help me)$/.test(
+      s,
+    )
+  )
     return {
       kind: "chat",
-      text: "Tell me a dish or a budget. I can find food, change quantities and track your order. I’ll always show the total and ask before placing it.",
+      text: "Try /restaurants, /cart, /orders, /budget, /track or /review. You can also say “show spicy food”, “add first”, “make it two”, “swap paneer for something milder”, “remove one dosa” or “review cart”. You can also say “show my budget”, “set my order budget to ₹300”, “set my profile budget to ₹600”, “track my order” or “cancel my last order”. I’ll ask before checkout.",
       prompts: ["Suggest something spicy", "Show my cart", "Track my order"],
     };
   if (
@@ -75,13 +106,11 @@ export function conversation(plan, p, name) {
   }
 }
 
-// A kitchen change is a decision about cart contents. It cannot submit an order.
-export async function offerSwitch(plan, cart, call, state, constraints) {
-  const [pick] = await candidates(plan, { total: 0, items: [] }, call);
-  if (!pick || pick.restaurant_id === cart.restaurant.id) return;
+// Selecting a replacement proposes a change. Only acceptSwitch can write it.
+export function offerSwitch(pick, quantity, cart, state, constraints) {
   state.replacement = {
     dish: pick,
-    quantity: plan.quantity,
+    quantity,
     revision: cart.revision,
     constraints,
   };
@@ -141,7 +170,8 @@ export async function reviseSwitch(change, cart, call, s, state) {
   if (total > constraints.limit)
     return {
       kind: "refuse",
-      text: `${quantity} × ${dish.name} would cost ₹${total}, above your ₹${constraints.limit} limit. Your cart is unchanged.`,
+      text: `${quantity} × ${dish.name} would cost ₹${total}, above your ₹${constraints.limit} limit by ₹${total - constraints.limit}. Your cart is unchanged.`,
+      prompts: total <= 1000000 ? ["Change my budget to ₹" + total] : [],
     };
   state.replacement = { ...change, quantity };
   return describeSwitch(state.replacement, cart);
@@ -154,7 +184,10 @@ export async function acceptSwitch(change, cart, call) {
     return false;
   await call("edit_cart", {
     mode: "replace",
-    guard: quote(c, dish),
+    guard: quote(c, dish, {
+      min_spice: dish.spice_level,
+      max_spice: dish.spice_level,
+    }),
     dish_id: dish.id,
     quantity,
     revision,

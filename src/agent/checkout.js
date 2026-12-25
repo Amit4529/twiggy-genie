@@ -125,7 +125,14 @@ export async function followUp(call, state, p, prior, mode) {
     if (dish && fits(dish, replacement.constraints)) {
       state.replacement = replacement;
       const offer = describeSwitch(replacement, cart);
-      offer.text = prefix + (detailed ? details([dish]) : "") + offer.text;
+      const why =
+        mode !== "why"
+          ? ""
+          : dish.restaurant_id !== cart.restaurant.id
+            ? "These dishes come from different restaurants. Each order can use only one restaurant. "
+            : "Adding this to your current cart would exceed your budget or conflict with your restrictions. ";
+      offer.text =
+        prefix + why + (detailed ? details([dish]) : "") + offer.text;
       return offer;
     }
   }

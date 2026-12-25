@@ -5,11 +5,13 @@ export async function candidates(plan, cart, call, replacing) {
   const limit = plan.limit;
   const reserved =
     cart.total - (replacing ? replacing.price * replacing.quantity : 0);
-  const max_price = Math.floor((limit - reserved) / quantity);
-  if (max_price < 1) return [];
-  const { restaurants } = await call("search_restaurants", {
+  const max_total = Math.max(0, limit - reserved);
+  if (!max_total && reserved) return [];
+  const { restaurants, guidance } = await call("search_restaurants", {
     ...filters,
-    max_price,
+    max_total,
+    portions: quantity,
+    ...(named?.name ? { restaurant_name: named.name } : {}),
     dish_only: true,
     ...(replacing ? { exclude_dish_id: replacing.id } : {}),
     ...(plan.cheap
@@ -18,6 +20,7 @@ export async function candidates(plan, cart, call, replacing) {
         ? { rank_by: "eta" }
         : {}),
   });
+  if (!cart.items.length && !replacing) plan.guidance = guidance;
   const eligible = restaurants.filter(
     (r) =>
       (!named || named.id === r.id) &&

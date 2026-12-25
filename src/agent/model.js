@@ -1,3 +1,5 @@
+import { dishes as seedDishes } from "../seed.js";
+import { catalogLabel } from "../catalog-label.js";
 import { latestOrder } from "./orders.js";
 import { meal } from "./context.js";
 import { normalize, quantityWords } from "./language.js";
@@ -17,6 +19,11 @@ const refinement =
 const privateTerms =
   /\b(password|otp|address|access token|api key|card number)\b/i;
 
+function foodName(d) {
+  return seedDishes.get(d.id)?.name === d.name && catalogLabel(d.name)
+    ? d.name
+    : "menu item";
+}
 function context(state, offered, cart) {
   const last = state.search;
   // Deliberately send a projection instead of the archived conversation.
@@ -27,10 +34,10 @@ function context(state, offered, cart) {
       portions: last.quantity,
       sort: last.sort,
     },
-    choices: (offered ?? []).map((d) => d.name),
+    choices: (offered ?? []).map(foodName),
     cart: cart.items
       .slice(0, 5)
-      .map((d) => ({ dish: d.name, portions: d.quantity })),
+      .map((d) => ({ dish: foodName(d), portions: d.quantity })),
     meal: meal().name,
   };
 }
@@ -52,7 +59,12 @@ function detailQuestion(s) {
     )
   )
     return;
-  if (!ref && !/\b(these|those|that|it|choices|ones|options|them)\b/.test(s))
+  if (
+    !ref &&
+    !/\b(these|those|that|it|choices|ones|options|them|cheapest|fastest|spiciest)\b/.test(
+      s,
+    )
+  )
     return;
   return {
     position: { first: 1, second: 2, third: 3 }[ref] ?? Number(ref || 0),
@@ -60,9 +72,11 @@ function detailQuestion(s) {
       ? "quick"
       : /cheapest/.test(s)
         ? "cheap"
-        : /rated/.test(s)
-          ? "rating"
-          : "",
+        : /spiciest/.test(s)
+          ? "spice"
+          : /rated/.test(s)
+            ? "rating"
+            : "",
   };
 }
 function semanticTerms(d, plan, old) {
@@ -72,6 +86,13 @@ function semanticTerms(d, plan, old) {
     .replace(/chowmein/g, "chow mein")
     .replace(/\s+/g, " ")
     .trim();
+  if (
+    /^(?:(?:something|anything) )?(?:spicy|hot|mild)(?: (?:food|meals?|dishes?|dish|snacks?))?$/.test(
+      proposed,
+    ) &&
+    (f.min_spice != null || f.max_spice != null || d.spice)
+  )
+    proposed = "";
   let cuisine = f.cuisine || d.cuisine || old.cuisine;
   if (
     /^(?:indian )?(?:sweet|sweets|desserts?|mithai|meetha|sweet dish)$/.test(
@@ -168,21 +189,26 @@ export async function explain(offered, decision, state, cart, call) {
     const item = await currentDish(call, old);
     if (!item || !fits(item, state.optionConstraints))
       return ask("The menu changed. Which dish should I look up again?");
+    if (old.requiresReplacement) item.requiresReplacement = true;
+    if (old.portions) item.portions = old.portions;
     options.push(item);
   }
   if (decision.sort === "cheap") options.sort((a, b) => a.price - b.price);
   if (decision.sort === "quick")
     options.sort((a, b) => a.eta_minutes - b.eta_minutes);
+  if (decision.sort === "spice")
+    options.sort((a, b) => b.spice_level - a.spice_level);
   if (decision.sort === "rating") options.sort((a, b) => b.rating - a.rating);
   state.options = options;
   const details = options
     .map(
       (d) =>
+        (d.portions ? d.portions + " × " : "") +
         d.name +
         " at " +
         d.source +
         " · ₹" +
-        d.price +
+        d.price * (d.portions ?? 1) +
         " · " +
         d.eta_minutes +
         " min · spice " +
@@ -200,7 +226,17 @@ export async function explain(offered, decision, state, cart, call) {
     .join("\n");
   return {
     kind: "options",
-    text: details + "\nChoose a dish to review it in your cart.",
+    text:
+      (decision.sort === "spice" && options.length > 1
+        ? options[0].spice_level === options.at(-1).spice_level
+          ? "These are equally spicy. "
+          : "Spiciest first. "
+        : "") +
+      details +
+      (options[0].requiresReplacement
+        ? "\nChoose a dish to review it before deciding whether to replace your cart."
+        : "\nChoose a dish to review it in your cart."),
+    revision: cart.revision,
     options,
   };
 }
@@ -219,6 +255,7 @@ export async function guide({
 }) {
   const { s, filters: f } = plan;
   if (
+    plan.resumed ||
     plan.timeOfDay ||
     selection.test(s) ||
     direct.test(s) ||
@@ -236,6 +273,15 @@ export async function guide({
     refinement.test(s) &&
     !/\b(?:add|order|get me|buy)\b/.test(s),
   );
+  // Explicit menu filters are already grounded. A provider must not turn "spicy"
+  // into an unrelated dish, a guessed time limit or an invented cuisine.
+  if (
+    !follow &&
+    !plan.unresolved &&
+    !plan.question &&
+    (f.min_spice != null || f.max_spice != null)
+  )
+    return;
   const imperative =
     /^(?:add|order|get me|give me|mujhe|bhai|ek|do|teen|[1-9]\d*)\b/.test(s);
   if (
@@ -375,6 +421,8 @@ export async function guide({
   if (!prior && d.intent === "refine" && !d.dish && !f.query)
     return ask("What should I look for?");
   const old = prior?.filters ?? {};
+  if (prior?.named) plan.named = prior.named;
+  if (old.veg_type && !f.veg_type) f.veg_type = old.veg_type;
   const { query, cuisine } = semanticTerms(d, plan, old);
   if (query) f.query = query;
   if (cuisine) f.cuisine = cuisine;
@@ -397,8 +445,10 @@ export async function guide({
   if (f.min_spice == null && f.max_spice == null) {
     if (d.spice === "hot") f.min_spice = 4;
     else if (d.spice === "mild") f.max_spice = 2;
-    else if (old.min_spice != null) f.min_spice = old.min_spice;
-    else if (old.max_spice != null) f.max_spice = old.max_spice;
+    else {
+      if (old.min_spice != null) f.min_spice = old.min_spice;
+      if (old.max_spice != null) f.max_spice = old.max_spice;
+    }
   }
   if (old.min_rating)
     f.min_rating = Math.max(f.min_rating ?? 0, old.min_rating);
@@ -427,6 +477,8 @@ export async function guide({
     !plan.quick &&
     !plan.cheap &&
     !d.spice &&
+    f.min_spice == null &&
+    f.max_spice == null &&
     !d.maxTotal &&
     !prior &&
     !/\b(meal|food|lunch|dinner|breakfast|something|kuch)\b/.test(s)
@@ -437,6 +489,7 @@ export async function guide({
 export function rememberSearch(plan, state, cart) {
   state.optionRevision = cart.revision;
   state.search = {
+    named: plan.named,
     filters: { ...plan.filters },
     quantity: plan.quantity,
     limit: plan.limit,

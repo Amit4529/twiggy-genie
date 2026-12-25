@@ -54,9 +54,9 @@ export async function discover(reveal = false) {
     query.cuisine = q;
     delete query.query;
   }
-  let all;
+  let all, guidance;
   try {
-    ({ restaurants: all } = await tool("search_restaurants", query));
+    ({ restaurants: all, guidance } = await tool("search_restaurants", query));
   } catch {
     if (n !== seq || q !== $("#search").value.trim()) return;
     $("#search-count").textContent = "Retry";
@@ -108,7 +108,7 @@ export async function discover(reveal = false) {
           `<article class="restaurant-card"><button class="card ${!r.is_open ? "closed" : ""}" data-menu="${r.id}"><div class="cover">${cover(r, query.query)}<span class="eta">${icon("clock-3")} ${r.is_open ? r.offer.eta_minutes + " min" : "Closed"}</span></div><div class="card-copy"><div class="row"><strong>${esc(r.name)}</strong><b class="rating">★ ${r.rating.toFixed(1)}</b></div><p>${esc(r.cuisine)} <span>·</span> ${r.distance_km} km</p><p class="price">${state.sort === "speed" ? "Fastest" : "From"} ₹${r.offer.price} ${q ? "· " + r.matches + (r.matches === 1 ? " match" : " matches") : ""}</p></div></button>${heart(r)}</article>`,
       )
       .join("") ||
-    `<div class="empty">${icon("search-x")}<h3>${state.savedOnly ? "No saved kitchens here yet" : "No matching kitchens"}</h3><p>${state.savedOnly ? "Tap a heart to save a restaurant in your city." : "Try another search or check your profile budget."}</p>${button("Reset search", "reset")}</div>`;
+    `<div class="empty">${icon("search-x")}<h3>${state.savedOnly ? "No saved kitchens here yet" : "No matching kitchens"}</h3><p>${state.savedOnly ? "Tap a heart to save a restaurant in your city." : esc(guidance?.message ?? "Try another search or check your profile budget.")}</p>${button("Reset search", "reset")}</div>`;
   if (reveal) revealResults();
 }
 function revealResults() {

@@ -7,6 +7,8 @@ interface Item {
   quantity: number;
 }
 interface Choice extends Item {
+  requiresReplacement?: boolean;
+  portions?: number;
   source: string;
   eta_minutes: number;
   allergens: string[];
@@ -88,7 +90,9 @@ function Actions({ message: m }: { message: Message }) {
       {m.options?.map((d, i) => (
         <button key={i} className="choice" data-ask={"add " + (i + 1)}>
           <span>
+            {d.portions && `${d.portions} × `}
             {d.name}
+            {d.requiresReplacement && <small>Review replacement</small>}
             <small>
               {d.source} · {d.eta_minutes} min · ★ {d.rating}
             </small>
@@ -98,7 +102,7 @@ function Actions({ message: m }: { message: Message }) {
                 "No allergens listed"}
             </small>
           </span>
-          ₹{d.price}
+          ₹{d.price * (d.portions ?? 1)}
         </button>
       ))}
       {m.prompts?.map((q) => (
