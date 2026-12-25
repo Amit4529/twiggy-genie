@@ -52,10 +52,13 @@ const checkDialog = async () => {
 };
 try {
   for (const f of [
-    "README.md",
+    ...(existsSync("README.md") ? ["README.md"] : []),
     "ARCHITECTURE.md",
     "docs/release.md",
     "docs/catalogue.md",
+    "docs/assistants.md",
+    "docs/backend-audit.md",
+    "docs/verification.md",
   ]) {
     for (const [, link] of readFileSync(f, "utf8").matchAll(/\]\(([^)]+)\)/g)) {
       if (!/^https?:/.test(link))
