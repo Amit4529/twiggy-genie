@@ -48,12 +48,17 @@ async function boot() {
   setReady(false);
   $("#cards").textContent = "Finding kitchens near you…";
   try {
-    state.options = await api("options");
     await api("session", {});
     await loadAccount();
-  } catch {
+  } catch (error) {
+    const reason =
+      error.status === 401
+        ? "We couldn't open your session. Allow cookies for this site and try again."
+        : "We couldn’t load your account. Your draft is still here.";
     $("#cards").innerHTML =
-      '<p role="alert">We couldn’t load your account. Your draft is still here.</p>' +
+      '<p role="alert">' +
+      reason +
+      "</p>" +
       button("Retry loading", "retry", "chip");
     return;
   }

@@ -3,10 +3,16 @@ import { photo } from "./photos.js";
 import { sync } from "./checkout.js";
 export async function loadAccount() {
   const me = (state.me = await api("me"));
-  state.favorites = await api("favorites");
+  // Identify the session before starting parallel reads. Each private request
+  // carries its fingerprint, even if another tab signs in during startup.
+  const [options, favorites, chat] = await Promise.all([
+    api("options"),
+    api("favorites"),
+    api("conversation"),
+  ]);
   // Publish the signed-in header only once its real cart and history are ready.
-  state.chat = await api("conversation");
   await sync();
+  Object.assign(state, { options, favorites, chat });
   $("#city").textContent = me.profile.city;
   if (me.kind === "member") {
     const el = $("#avatar");

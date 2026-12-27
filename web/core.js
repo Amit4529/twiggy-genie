@@ -27,6 +27,33 @@ export function jsonHeaders() {
   };
 }
 export async function api(path, body, method = body ? "POST" : "GET", signal) {
+  // Only retry catalogue and startup reads. A lost response to a write
+  // (including session creation or checkout) is never permission to repeat it.
+  const canRetry =
+    !signal &&
+    ((method === "GET" &&
+      !state.ready &&
+      ["options", "me", "favorites", "conversation"].includes(path)) ||
+      (method === "POST" &&
+        (path === "tools/search_restaurants" ||
+          (!state.ready && path === "tools/view_cart"))));
+  try {
+    return await request(path, body, method, signal);
+  } catch (error) {
+    if (
+      !canRetry ||
+      !(
+        error instanceof TypeError ||
+        error.name === "TimeoutError" ||
+        [502, 503, 504].includes(error.status)
+      )
+    )
+      throw error;
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    return request(path, body, method);
+  }
+}
+async function request(path, body, method, signal) {
   const res = await fetch("/api/" + path, {
     method,
     signal: signal ?? AbortSignal.timeout(20000),

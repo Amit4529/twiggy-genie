@@ -219,12 +219,38 @@ try {
       await p.locator("#hero-form input").press("Enter");
       await p.locator("[data-ask=yes]").waitFor();
       assert.ok(await p.locator("#chat-form [aria-label=Send]").isEnabled());
-      await p.route("**/api/options", (r) => r.abort(), { times: 1 });
+      // A transient read failure should recover without another guest session.
+      let sessionRequests = 0;
+      p.on("request", (request) => {
+        if (request.url().endsWith("/api/session")) sessionRequests++;
+      });
+      for (const path of ["options", "tools/search_restaurants"]) {
+        await p.route(
+          "**/api/" + path,
+          (r) => r.fulfill({ status: 503, body: "Temporarily unavailable" }),
+          { times: 1 },
+        );
+      }
+      await p.reload();
+      await p.locator(".card").first().waitFor();
+      assert.equal(sessionRequests, 1);
+      // Stop after one retry and keep the draft available for manual recovery.
+      await p.route("**/api/options", (r) => r.abort(), { times: 2 });
       await p.reload();
       await p.locator("#hero-form input").fill("Idli");
       await p.locator("[data-action=retry]").click();
       await p.locator(".card").first().waitFor();
       assert.equal(await p.locator("#hero-form input").inputValue(), "Idli");
+      // Even a transient failure on a POST that can create a user stays manual.
+      const before = sessionRequests;
+      await p.route(
+        "**/api/session",
+        (r) => r.fulfill({ status: 503, body: "Temporarily unavailable" }),
+        { times: 1 },
+      );
+      await p.reload();
+      await p.locator("[data-action=retry]").waitFor();
+      assert.equal(sessionRequests, before + 1);
     },
   );
   await check(
