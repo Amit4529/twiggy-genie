@@ -12,6 +12,12 @@ import { mergeDraft } from "../limits.js";
 import { quote } from "./quote.js";
 import { parseRequest } from "./language.js";
 import {
+  choiceRequest,
+  portionEdit,
+  lineAnswer,
+  filterCards,
+} from "./references.js";
+import {
   decision,
   detailRequest,
   reviewMessage,
@@ -36,7 +42,6 @@ import {
   rememberSearch,
   currentDish,
   fits,
-  selection,
   stricter,
 } from "./model.js";
 const reply = (kind, text, more = {}) => ({ kind, text, ...more });
@@ -56,6 +61,14 @@ export async function turn(
 ) {
   const plan = parseRequest(text, p, vocab);
   const { s, filters } = plan;
+  const waiting = state.awaitingLine;
+  delete state.awaitingLine;
+  const choice = choiceRequest(s);
+  const answer = waiting && lineAnswer(s, filters.query);
+  const change = answer ? waiting : portionEdit(s);
+  // Normalization strips the rupee sign. "Add ₹2" is neither a choice
+  // of the second card nor permission to set a two-rupee order limit.
+  const ambiguousAmount = (choice || change) && text.includes("₹");
   const prior = state.recovery;
   delete state.recovery;
   const budgetReply = await budgetCommand(
@@ -96,6 +109,7 @@ export async function turn(
         s,
       ),
   };
+  if (ambiguousAmount) delete input.limit;
   const previous = state.draft ?? { avoid: [] };
   state.draft = updateDraft
     ? await updateDraft(input)
@@ -358,6 +372,34 @@ export async function turn(
   }
   if (trackingQuestion(s)) return orderAction(s, text, p.city, call);
   const cart = await call("view_cart");
+  if (
+    (answer && waiting.revision !== cart.revision) ||
+    (change && receipt && receipt.revision !== cart.revision)
+  )
+    return ask(
+      "Your cart changed. Which dish and quantity should I check now?",
+    );
+  if (
+    (choice || change) &&
+    (ambiguousAmount ||
+      /[?？]/.test(text) ||
+      /\b(?:could|would|can|will) (?:you|u)\b/i.test(text))
+  ) {
+    if (offered?.length) state.options = offered;
+    return ask(
+      "I’ve left the cart unchanged. Which dish and quantity should I use?",
+    );
+  }
+  if (change || choice?.quantity !== undefined) {
+    plan.quantity = change?.quantity ?? choice.quantity;
+    plan.explicitQuantity = true;
+    if (
+      !Number.isSafeInteger(plan.quantity) ||
+      plan.quantity < 1 ||
+      plan.quantity > 99
+    )
+      return ask("How many portions would you like, from 1 to 99?");
+  }
   if (plan.resumed && cart.revision !== prior.revision)
     return ask("Your cart changed. Which dish should I check again?");
   if (cart.unavailable?.length && !/^(clear|empty) (my |the )?cart$/.test(s))
@@ -366,9 +408,10 @@ export async function turn(
     );
   if (
     (replacement || offered?.length) &&
-    /^(?:make (?:it|that)|change (?:it|that) to|set (?:the )?quantity to|ek aur|one more|add another|double|remove it|delete it)\b/.test(
-      s,
-    )
+    (change ||
+      /^(?:make (?:it|that)|change (?:it|that) to|set (?:the )?quantity to|ek aur|one more|add another|double|remove it|delete it)\b/.test(
+        s,
+      ))
   ) {
     if (/^(?:remove|delete)/.test(s))
       return ask("Which dish in your current cart should I remove?");
@@ -490,9 +533,14 @@ export async function turn(
       plan.negatedDish
     )
       return ask("I’ll leave your cart as it is. What would you like instead?");
-    const clarification = relatedRequest(plan, state.search, p, vocab);
+    const filtered = await filterCards(plan, offered, state, cart, call);
+    if (filtered) return filtered;
+    const clarification =
+      !choice && !change && relatedRequest(plan, state.search, p, vocab);
     if (clarification) return ask(clarification);
     const guided =
+      !choice &&
+      !change &&
       !plan.related &&
       (await guide({
         plan,
@@ -609,9 +657,10 @@ export async function turn(
   const item = target.length === 1 ? target[0] : null;
   const edit =
     !plan.guided &&
-    /^(make (it|that)|change (it|that) to|ek aur|one more|remove|delete|double|add another)/.test(
-      s,
-    );
+    (change ||
+      /^(make (it|that)|change (it|that) to|ek aur|one more|remove|delete|double|add another)/.test(
+        s,
+      ));
   if (
     edit &&
     !swap &&
@@ -620,13 +669,22 @@ export async function turn(
     !target.length
   )
     return ask("Which item in your cart should I remove?");
-  if ((swap || edit) && !item)
+  if ((swap || edit) && !item) {
+    if (change && cart.items.length > 1) {
+      state.awaitingLine = { ...change, revision: cart.revision };
+      return ask(
+        "Which dish should I change? Your cart has " +
+          cart.items.map(line).join(", ") +
+          ".",
+      );
+    }
     return ask(
       cart.items.length
         ? "Which dish in your cart should I change?"
         : "Which dish would you like me to add?",
     );
-  if ((edit || swap) && plan.unresolved)
+  }
+  if ((edit || swap) && !change && plan.unresolved)
     return ask(
       "Which menu dish did you mean by “" +
         plan.unresolved +
@@ -645,7 +703,8 @@ export async function turn(
       return refuse(
         "The cart changed. Review it again before changing the quantity.",
       );
-    const reducing = /^(?:remove|delete)\b/.test(s);
+    const reducing =
+      change?.mode === "remove" || /^(?:remove|delete)\b/.test(s);
     if (reducing && plan.explicitQuantity && plan.quantity > item.quantity)
       return ask(
         "There are only " +
@@ -670,11 +729,14 @@ export async function turn(
     }
     if (/^(?:make|change)\b/.test(s) && !plan.explicitQuantity)
       return ask("How many portions would you like?");
-    const quantity = /ek aur|another|one more/.test(s)
-      ? item.quantity + 1
-      : s.startsWith("double")
-        ? 2 * item.quantity
-        : plan.quantity;
+    const quantity =
+      change?.mode === "increase"
+        ? item.quantity + change.quantity
+        : /ek aur|another|one more/.test(s)
+          ? item.quantity + 1
+          : s.startsWith("double")
+            ? 2 * item.quantity
+            : plan.quantity;
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99)
       return ask("How many portions would you like, from 1 to 99?");
     if (
@@ -833,12 +895,14 @@ export async function turn(
       { options: [item] },
     );
   }
-  const choice = (
-    singleChoice ? "first" : namedChoice >= 0 ? String(namedChoice + 1) : s
-  ).match(selection);
+  const selected = singleChoice
+    ? 1
+    : namedChoice >= 0
+      ? namedChoice + 1
+      : choice?.position;
   let picked;
-  if (choice && !offered) return ask("Which dish would you like to add?");
-  if (choice && offered) {
+  if (selected && !offered) return ask("Which dish would you like to add?");
+  if (selected && offered) {
     if (state.optionRevision !== cart.revision)
       return ask("Your cart changed. What should I look up again?");
     if (
@@ -852,10 +916,7 @@ export async function turn(
         { options: offered, revision: cart.revision },
       );
     }
-    picked =
-      offered[
-        ({ first: 1, second: 2, third: 3 }[choice[1]] ?? Number(choice[1])) - 1
-      ];
+    picked = offered[selected - 1];
     if (!picked) return ask("Which of the listed dishes would you like?");
     if (state.optionConstraints) {
       const c = state.optionConstraints;
@@ -874,7 +935,7 @@ export async function turn(
         eta: filters.max_eta_minutes,
       });
     }
-    plan.quantity = state.optionQuantity ?? 1;
+    plan.quantity = choice?.quantity ?? state.optionQuantity ?? 1;
     plan.limit = Math.min(plan.limit, state.optionLimit ?? Infinity);
     constraints.limit = plan.limit;
   } else {

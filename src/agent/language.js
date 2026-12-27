@@ -17,10 +17,13 @@ export const quantityWords = {
   char: 4,
   paanch: 5,
 };
-const count = (x) => quantityWords[x] ?? Number(x);
+export const count = (x) =>
+  Object.hasOwn(quantityWords, x) ? quantityWords[x] : Number(x);
 function portions(s) {
   const pair =
-    /\b(?:a pair of|a couple of|for both of us|hum dono ke liye)\b/.test(s);
+    /\b(?:a pair of|a couple of|for both of us|hum dono ke liye|dono mila ke)\b/.test(
+      s,
+    );
   // Strip units before extracting the count. A rating, ETA or rupee amount
   // cannot be interpreted as a portion count, even after "for".
   const source = s
@@ -51,12 +54,13 @@ function portions(s) {
   const invalid =
     /(?:^|\s)[−-]\s*\d|\b\d+\s*\/\s*\d+|\d*\.\d+|\b\d+e[+-]?\d+\b/.test(source);
   return {
-    quantity: pair ? 2 : match ? count(match[1]) : 1,
+    quantity: match ? count(match[1]) : pair ? 2 : 1,
     explicitQuantity: pair || !!match,
     invalidNumber: invalid,
   };
 }
 export function normalize(input) {
+  // Give spoken deadlines a unit before extracting prices or portions.
   return input
     .toLowerCase()
     .replace(/[‘’]/g, "'")
@@ -75,6 +79,27 @@ export function normalize(input) {
     .replace(/\b(?:could|can|would|will)\s+(?:you|u)\s+(?:please\s+)?/g, "")
     .replace(/\b(?:i'd|i would|i'd really)\s+like\s+(?:to\s+)?/g, "")
     .replace(/\b(?:pls|plz|kindly)\b/g, "please")
+    .replace(/^(bhai|yaar|mujhe),\s*/, "$1 ")
+    .replace(/\b(?:half[- ](?:an?[- ])?hour|aadhe? ghante)\b/g, "30 minutes")
+    .replace(/\b(?:a )?quarter (?:of )?an hour\b/g, "15 minutes")
+    .replace(/\b(?:an|one|1) (?:hour|hr)\b/g, "60 minutes")
+    .replace(
+      /\b(fifteen|twenty|thirty|forty|forty[- ]five|sixty) (?:minutes?|mins?)\b/g,
+      (_, n) =>
+        ({
+          fifteen: 15,
+          twenty: 20,
+          thirty: 30,
+          forty: 40,
+          "forty five": 45,
+          sixty: 60,
+        })[n.replace("-", " ")] + " minutes",
+    )
+    .replace(
+      /\b(?:a bit|a little|slightly|much) (?=less spicy|milder|less hot)/g,
+      "",
+    )
+    .replace(/\bless hot\b/g, "less spicy")
     .replace(
       /^(?:please[\s,]+)+(?=(?:remove|delete|make|change|add|double|swap|replace|switch|clear|empty)\b)/,
       "",
@@ -116,7 +141,7 @@ export function affirmative(s) {
 }
 
 const allergyPatterns = {
-  peanut: "peanuts?|groundnuts?|moongfali",
+  peanut: "peanuts?|ground[- ]?nuts?|moongfali|mungfali",
   egg: "eggs?|anda",
   dairy: "dairy|milk|lactose",
   shellfish: "shellfish|prawns?|shrimp|crab",
@@ -158,12 +183,14 @@ export function parseRequest(text, p, vocab) {
     ) ||
     (/\b(?:available|in stock|cost|price|ingredients|allergens)\b/.test(s) &&
       !/^(?:order|add|buy|get me|give me)\b/.test(s));
-  let cleaned = s.replace(allergySequence, (_all, list) =>
-    list
-      .split(/ (?:and|or) (?:and )?/)
-      .map((name) => "avoid " + name)
-      .join(" "),
-  );
+  let cleaned = s
+    .replace(/\b(?:severely|highly|very) allergic to\b/g, "allergic to")
+    .replace(allergySequence, (_all, list) =>
+      list
+        .split(/ (?:and|or) (?:and )?/)
+        .map((name) => "avoid " + name)
+        .join(" "),
+    );
   const avoid = new Set(p.allergens);
   for (const [key, pattern] of Object.entries(allergyPatterns)) {
     const mention = new RegExp(
@@ -188,6 +215,15 @@ export function parseRequest(text, p, vocab) {
     avoid.add("peanut");
   }
   const excluded = [...avoid];
+  // Strip only disclosure framing after extracting the exclusion. Other
+  // unrecognised words still prevent a partial match from editing the cart.
+  if (excluded.length > (p.allergens?.length ?? 0))
+    cleaned = cleaned
+      .replace(/^(?:wait|actually|hold on)(?: and)?\s+/, "")
+      .replace(
+        /\b(?:i have|i am|i'm|i suffer from) (?:an? )?(?:severe |serious |bad )?(?=\s|$)/g,
+        " ",
+      );
   const amounts = portions(
     normalize(text.replace(/₹\s*(\d[\d,]*)/g, "$1 rupees")),
   );
@@ -288,6 +324,7 @@ export function parseRequest(text, p, vocab) {
     if (!levels.length && /\bhow spicy\b/.test(s)) delete filters.min_spice;
   }
   const dishText = cleaned
+    .replace(/\b(?:dono|sab|total) mila (?:ke|kar)\b/g, " ")
     .replace(/\bi (?:feel|would feel) like (?:having|trying|eating)?\b/g, " ")
     .replace(
       /\b(?:what (?:would you |do you )?(?=(?:recommend|suggest)\b)|fiery|with (?:a )?(?:serious |real )?kick|not (?:too |very |that )?(?=spicy)|super (?=spicy))\b/g,

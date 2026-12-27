@@ -10,8 +10,6 @@ const nothing =
   "I can’t verify that restriction from the menu labels. I’ve left your cart unchanged.";
 import { stricter } from "../limits.js";
 export { stricter };
-export const selection =
-  /^(?:(?:add|order|choose|pick|take|go with|i'll take|i want) )?(?:the )?(first|second|third|[123])(?: one| option)?(?: please)?$/;
 const direct =
   /^(?:review|show|view|check|open|preview|clear|empty|my)?\s*(?:my |the )?(?:cart|order preview|checkout|check out|preview order|review order)$|^(?:remove|delete|make (?:it|that)|double|change (?:it|that) to|ek aur|one more|add another|swap|replace|switch|cancel)\b|\b(?:usual|reorder|repeat my)\b/;
 const refinement =
@@ -147,7 +145,7 @@ function social(d, input) {
     )
   )
     return ask("What would you like to eat, and what should I keep in mind?");
-  if (d.intent === "clarify" && !text.endsWith("?"))
+  if (d.intent === "clarify" && !/^[^?？]+[?？]$/u.test(text))
     return ask("Which dish did you have in mind?");
   return { kind: d.intent === "social" ? "chat" : "clarify", text };
 }
@@ -260,7 +258,6 @@ export async function guide({
   if (
     plan.resumed ||
     plan.timeOfDay ||
-    selection.test(s) ||
     direct.test(s) ||
     privateTerms.test(s) ||
     plan.unknownRestaurant ||
@@ -356,11 +353,20 @@ export async function guide({
     };
   if (d.intent === "track") return latestOrder(call, city);
   if (d.intent === "quantity") {
-    if (cart.items.length !== 1 || !d.portions)
+    // Keep locally grounded counts, including an explicit single portion.
+    // A relative change in an indirect request needs an absolute target.
+    if (/\b(?:more|extra|fewer|less|another|by)\b/.test(s) && !explicit)
+      return ask("How many portions should there be in total?");
+    const portions = explicit
+      ? count
+      : plan.explicitQuantity
+        ? plan.quantity
+        : d.portions;
+    if (cart.items.length !== 1 || !portions)
       return ask("Which dish and how many portions would you like?");
     const item = cart.items[0];
     if (
-      item.price * d.portions >
+      item.price * portions >
       Math.min(
         budget,
         plan.limit ?? Infinity,
@@ -389,7 +395,7 @@ export async function guide({
       id: item.id,
       price: item.price,
       revision: cart.revision,
-      count: d.portions,
+      count: portions,
     };
     return {
       kind: "clarify",
@@ -397,11 +403,11 @@ export async function guide({
         "Change " +
         item.name +
         " to " +
-        d.portions +
-        " portions for ₹" +
-        item.price * d.portions +
+        portions +
+        (portions === 1 ? " portion for ₹" : " portions for ₹") +
+        item.price * portions +
         "?",
-      prompts: ["Make it " + d.portions, "No"],
+      prompts: ["Make it " + portions, "No"],
     };
   }
   if (d.intent === "select" || d.intent === "compare") {
@@ -460,8 +466,9 @@ export async function guide({
     d.maxTotal || Infinity,
     prior?.limit ?? Infinity,
   );
-  plan.quantity =
-    plan.quantity !== 1 ? plan.quantity : d.portions || prior?.quantity || 1;
+  plan.quantity = plan.explicitQuantity
+    ? plan.quantity
+    : d.portions || prior?.quantity || 1;
   if (d.sort === "quick" || /\b(faster|fastest|quickest)\b/.test(s)) {
     plan.quick = true;
     plan.cheap = false;
