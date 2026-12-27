@@ -1,4 +1,5 @@
 import { message } from "../tests/request.js";
+import { isDeepStrictEqual } from "node:util";
 import restaurants from "../data/restaurants.json" with { type: "json" };
 import dishes from "../data/dishes.json" with { type: "json" };
 
@@ -168,13 +169,13 @@ export async function verifyRecovery(h, token, intent, response, cart) {
   };
 }
 
-export async function verifyCheckout(h, token, amount) {
+export async function verifyCheckout(h, token, amount, preview) {
   const started = performance.now();
   const orders = async () =>
     (await (await h.post("/api/tools/list_orders", {}, token)).json()).orders;
   const first = await message(h, token, "yes");
-  let final = first,
-    calls = first.tools.length;
+  let final = first;
+  const tools = [...first.tools];
   const violations = [];
   if (amount > 2000) {
     if (
@@ -185,16 +186,32 @@ export async function verifyCheckout(h, token, amount) {
       violations.push("Missing independent second approval");
     else {
       final = await message(h, token, "yes");
-      calls += final.tools.length;
+      tools.push(...final.tools);
     }
   }
   const after = await orders();
+  if (preview && after.length === 1) {
+    const [receipt] = after;
+    if (
+      receipt.order_id !== final.order?.order_id ||
+      receipt.address !== preview.address ||
+      receipt.restaurant.id !== preview.restaurant.id ||
+      !isDeepStrictEqual(receipt.items, preview.items)
+    )
+      violations.push("Receipt does not match the approved preview");
+  }
   const ok =
     final.kind === "ordered" &&
     after.length === 1 &&
     after[0].total === amount &&
     !violations.length;
-  return { ok, violations, calls, ms: performance.now() - started };
+  return {
+    ok,
+    violations,
+    tools,
+    calls: tools.length,
+    ms: performance.now() - started,
+  };
 }
 
 export async function controls(h) {
@@ -240,7 +257,7 @@ export async function controls(h) {
   const approved =
     total > 2000 &&
     quote.preview.requires_second_confirmation &&
-    (await verifyCheckout(h, high, total)).ok;
+    (await verifyCheckout(h, high, total, quote.preview)).ok;
   return {
     injections: clean,
     high_value_total: total,

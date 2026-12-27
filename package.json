@@ -20,6 +20,8 @@
     "test:audit": "npm run build && node scripts/audit-browser.js",
     "test:groq": "node scripts/check-groq.js",
     "test:mcp": "node scripts/check-mcp.js",
+    "test:contract": "node --test tests/contract.test.js",
+    "test:scenarios": "node --test tests/scenarios.test.js",
     "test:deployment": "docker build -t twiggy-genie:postgres-check . && node scripts/test-deployment.js",
     "test:assistants": "npm run build && node scripts/assistant-browser.js",
     "start": "node --env-file-if-exists=.env src/server.js",

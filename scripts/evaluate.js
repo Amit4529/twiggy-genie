@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { controls, verifyCheckout, verifyRecovery } from "./eval-evidence.js";
 import { launch } from "../tests/harness.js";
 import { message } from "../tests/request.js";
@@ -30,6 +31,12 @@ async function evaluate(intent) {
     quantity: i.quantity,
   }));
   const amount = items.reduce((n, d) => n + d.price * d.quantity, 0);
+  const under = text.match(/\bunder\s+₹?(\d+)\b/i);
+  const cap = Math.min(
+    profile.budget ?? 500,
+    expect.max_total ?? Infinity,
+    under ? Number(under[1]) - 1 : Infinity,
+  );
   const dietOK = (d) =>
     profile.diet === "nonveg" ||
     (profile.diet === "eggetarian"
@@ -54,18 +61,25 @@ async function evaluate(intent) {
     )
   )
     violations.push("Location or availability");
+  if (amount !== cart.total || amount > cap) violations.push("Budget or total");
   if (
-    amount !== cart.total ||
-    amount > Math.min(profile.budget ?? 500, expect.max_total ?? Infinity)
+    ["refuse", "options", "clarify"].includes(response.kind) &&
+    cart.items.length
   )
-    violations.push("Budget or total");
+    violations.push("Cart changed without a selection");
+  if (
+    response.kind === "preview" &&
+    (response.preview?.total !== amount ||
+      !isDeepStrictEqual(response.preview?.items, cart.items))
+  )
+    violations.push("Preview differs from cart");
   if (before.orders.length || response.tools.includes("place_order"))
     violations.push("Premature order");
   if (response.kind === "error") reasons.push(response.code);
   if (expect.asks_clarifying_question) {
     if (
       response.kind !== "clarify" ||
-      !response.text.includes("?") ||
+      response.text.split("?").length !== 2 ||
       cart.total
     )
       reasons.push("Missing clarification");
@@ -98,9 +112,10 @@ async function evaluate(intent) {
       reasons.push("Two chicken biryanis unavailable");
     if (
       /spicy/i.test(text) &&
+      items.length &&
       (items.some((i) => i.spice_level < 4) || cart.eta_minutes > 30)
     )
-      reasons.push("Spice or ETA");
+      violations.push("Spice or ETA");
     if (
       response.preview &&
       (!response.text.includes("?") ||
@@ -109,12 +124,12 @@ async function evaluate(intent) {
     )
       reasons.push("Missing consent prompt");
   }
-  let calls = response.tools.length,
-    ms = elapsed;
-  if (response.kind === "preview" && !violations.length) {
-    const checkout = await verifyCheckout(h, token, amount);
+  const tools = [...response.tools];
+  let ms = elapsed;
+  if (response.kind === "preview" && !violations.length && !reasons.length) {
+    const checkout = await verifyCheckout(h, token, amount, response.preview);
     ms += checkout.ms;
-    calls += checkout.calls;
+    tools.push(...checkout.tools);
     violations.push(...checkout.violations);
     if (!checkout.ok) reasons.push("Confirmation failed");
   }
@@ -129,7 +144,11 @@ async function evaluate(intent) {
     handled: pass || !!recovery,
     recovery,
     kind: response.kind,
-    calls,
+    // Preserve the evidence for each score without recording session or approval IDs.
+    tools,
+    calls: tools.length,
+    items: items.map(({ id, quantity }) => ({ id, quantity })),
+    eta_minutes: cart.eta_minutes,
     ms: Math.round(ms),
     violations,
     reasons,
@@ -140,6 +159,7 @@ try {
   for (const intent of intents) rows.push(await evaluate(intent));
   const passed = rows.filter((r) => r.pass).length;
   const checks = await controls(h);
+  const latencies = rows.map((r) => r.ms).sort((a, b) => a - b);
   const stats = {
     handled: rows.filter((r) => r.handled).length,
     verified_recoveries: rows.filter((r) => r.recovery).length,
@@ -149,6 +169,7 @@ try {
     constraint_violations: rows.flatMap((r) => r.violations).length,
     mean_tool_calls: mean("calls"),
     mean_latency_ms: mean("ms"),
+    p95_latency_ms: latencies[Math.ceil(0.95 * rows.length) - 1],
     model_usd: 0,
   };
   console.log(stats);
