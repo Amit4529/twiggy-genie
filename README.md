@@ -1,194 +1,205 @@
 # Twiggy Genie
 
-[**Try the live app**](https://twiggy.amitraj.tech) · [Connect an assistant](docs/assistants.md) · [Architecture](ARCHITECTURE.md) · [Test evidence](docs/verification.md) · [CI](https://github.com/Amit4529/twiggy-genie/actions/workflows/check.yml)
+**Order dinner in English or Hinglish, in Twiggy or from a connected AI assistant.** Both use the same Model Context Protocol (MCP) tools. Start a cart in one place, change it in another and check the total before saying yes.
 
-Ask for dinner in plain English or Hinglish, pick a dish and check the total before saying yes. Genie and external assistants use the same Model Context Protocol (MCP) tools. A change made by a linked assistant shows up in your Twiggy cart.
+[**Try Genie**](https://twiggy.amitraj.tech) · [Get a test token](#get-a-fresh-test-token) · [Run locally](#run-locally) · [Architecture](ARCHITECTURE.md) · [Evaluation](#evaluation-results) · [Bonus demos](#bonus-features-to-try) · [CI](https://github.com/Amit4529/twiggy-genie/actions/workflows/check.yml)
 
-**120 restaurants · 3,000 dishes · 6 cities**
+[![A second dosa would cost ₹544 in total. With a ₹299 limit, Genie keeps one ₹272 dosa in the cart and places no order.](docs/cart-decision.svg)](https://twiggy.amitraj.tech)
 
-Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. All orders are simulated. No payments or real deliveries take place.
+**India AI Open · Round 2** &nbsp; / &nbsp; 120 restaurants · 3,000 dishes · Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. All orders and deliveries are simulated. No payment is taken.
 
-| Ask for a dish | Compare prices and ETAs | Review before ordering |
-| :---: | :---: | :---: |
-| ![A guest asks for dosa under ₹350 in Bengaluru](docs/screenshots/home.jpg) | ![Genie shows three dosas with prices, allergens and spice levels](docs/screenshots/picks.jpg) | ![A ₹272 preview with an 18-minute estimate and a choice to confirm or decline](docs/screenshots/preview.jpg) |
+[424 tests passed](docs/verification.md#latest-results) · [15/15 ordering scenarios](docs/ordering-scenarios.md) · [34/40 strict sample matches](#evaluation-results) · [6 verified recoveries](docs/verification.md#unavailable-requests-and-recovery) · [0 detected violations](docs/evaluation.json)
 
 ## Try it in a minute
 
-1. Open [Twiggy](https://twiggy.amitraj.tech) in a private window. Stay in Bengaluru and type **“Show me dosa under ₹350”**. Expand the tool trace to see what Genie called.
-2. Pick the first dish. In the session above it cost ₹272. Try **“make it two”**. Two cost ₹544, which exceeds the requested limit of ₹349. Genie explains the difference and keeps one portion in the cart.
-3. Ask **“review cart”**. Select **No** to stop, or **Yes, confirm** to simulate checkout. Ask **“where’s my order?”** to see the stage and estimated arrival. Live updates appear in the chat.
-4. After delivery, ask **“my usual”**. Genie checks the current menu and your preferences before suggesting a previous order.
+Open [Twiggy](https://twiggy.amitraj.tech) as a guest in Bengaluru. Start with an empty cart and paste the [first sample request](data/intents.json). The walkthrough uses the local matcher. Suggestions can vary with a model enabled.
 
-**One detail that took a few tries.** With ₹395 already in a Delhi cart, a vegetarian diner asked for something spicy within a ₹500 budget. The first implementation looked only at the remaining ₹105 in that kitchen. Genie now checks what a separate order could buy, shows the trade-off and asks before replacing the cart. Approving a replacement still leaves checkout up to the diner. [Replay this case](tests/recommendations.test.js).
+> Order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian.
 
-### Test logins
+| Your turn | What to look for |
+| --- | --- |
+| Send the request | The local run finds **Mysore Masala Dosa (Regular)** at Sweet Corner 85. It costs ₹272, takes 18 minutes, has spice level 4/5 and lists no peanut. Expand the tool trace. |
+| “Make it two” | Two would cost ₹544. “Under ₹300” leaves a ₹299 ceiling in whole rupees. Genie keeps one portion and explains why. |
+| “Review cart” | Check the address, ETA and total. Choose **No** to stop, or **Yes, confirm** to place a simulated order. |
+| “Where’s my order?” | The receipt and live chat show the current stage. Try “my usual” later to see a suggestion based on your history. |
 
-| Access | How to start | What you can check |
-| --- | --- | --- |
-| Guest | Open the app in a fresh browser session. No credentials required. | Browse menus, use Genie, preview, place and track a simulated order. |
-| Member | Choose **Sign in → Create account**. Use a fictional email such as `review-827416@example.invalid` with your own random digits and a new test password of 10–128 characters. Sign out and sign in with the same pair. | Saved restaurants, carts by city, private history and assistant connections. |
-| Evaluation user | Call `POST /api/eval/token` as shown below. | An isolated profile, empty cart and one-hour bearer token. |
+[Replay the exchange in a test](tests/contract.test.js) · [Check service health](https://twiggy.amitraj.tech/health) · [Troubleshoot a slow start](docs/release.md#verify-the-deployed-app)
 
-Each reviewer gets their own data. At signup you can opt in to copy your current guest cart and saved restaurants. Guest orders and conversations stay separate. Use fictional addresses and avoid sharing credentials.
+| 1 · Get the quote | 2 · Try doubling it | 3 · Review the cart |
+| :---: | :---: | :---: |
+| ![Guest asks for spicy vegetarian food and sees six tool calls and a ₹272 quote](docs/screenshots/quote.jpg) | ![Genie explains why the ₹544 edit would exceed the budget and keeps the existing portion](docs/screenshots/limit.jpg) | ![The fresh preview shows one dosa at ₹272 with Yes and No controls](docs/screenshots/review.jpg) |
+
+These screenshots are from a local mobile browser run. [See the storefront and dish comparison](docs/verification.md#mobile-storefront) for a separate search.
+
+**Try a harder conversation.** Start a fresh cart in Chennai, set a ₹1,800 budget and ask for two idlis. Say “Add two more” and then “Take one off”. The last preview should show **three** portions. [Follow that cart through approval, tracking and cancellation](docs/ordering-scenarios.md#follow-one-cart).
+
+## How the pieces fit
+
+```mermaid
+flowchart TD
+    Web["Twiggy web app"] -->|"/api/chat"| Genie["Genie agent"]
+    Genie -->|"SDK client"| MCP["Streamable HTTP · /mcp"]
+    Other["External assistant"] -->|"User bearer token"| MCP
+    Web -->|"/api/tools/:name"| Actions["Commerce actions"]
+    MCP --> Actions
+    Actions -->|"Validate and commit"| DB[("PostgreSQL")]
+    DB -->|"Read order status"| Events["Order events"]
+    Events -->|"SSE · /api/events"| Web
+```
+
+Vite builds the JavaScript storefront and React 19 chat. One Node.js and Express service hosts the web app and the official MCP TypeScript SDK. PostgreSQL stores the catalogue, carts, quotes and orders. The public deployment runs on Northflank with Neon.
+
+The optional model helps interpret a request. The server decides whether a dish fits and whether an order can go through. [See the data model, confirmation sequence and trade-offs](ARCHITECTURE.md).
 
 ## Run locally
 
-Install Node.js 24.14+ and Docker with Compose. Start Docker, then run the following in a new checkout.
+Use **Node.js 24.14+** and **Docker with Compose**. Start Docker. If you already have the project open, start at `npm ci`.
 
 ```sh
 git clone https://github.com/Amit4529/twiggy-genie.git
 cd twiggy-genie
 npm ci --ignore-scripts
 npm run db:setup
+npm run test:contract
 npm start
 ```
 
-Open [127.0.0.1:4310](http://127.0.0.1:4310). On Windows PowerShell, `npm.cmd` works if your execution policy blocks `npm.ps1`.
+Open [127.0.0.1:4310](http://127.0.0.1:4310). On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
 
-- `db:setup` generates private credentials in the ignored `.env` and starts PostgreSQL 17 on `127.0.0.1:55437`. It creates separate application and test databases. Keep that file with the Docker volume.
-- `npm start` builds the UI, applies migrations and seeds the catalogue on first use. A local run needs no cloud key. Run `docker compose stop db` when finished and `npm run db:setup` to start it again.
-- [`.env.example`](.env.example) documents configuration. For your own PostgreSQL instance set `DATABASE_URL` and a separate disposable `TEST_DATABASE_URL` instead of running `db:setup`. Never run evaluations against production data.
-- To enable optional language interpretation, add `GROQ_API_KEY` to your local `.env`. On the host use runtime secrets. See [deployment and PostgreSQL setup](docs/release.md).
+- `db:setup` generates credentials in the ignored `.env` and starts PostgreSQL 17 at `127.0.0.1:55437`. Keep that file with its Docker volume. To pause the database, run `docker compose stop db`. Run `npm run db:setup` again to resume.
+- `test:contract` starts a disposable server and checks all eight required tools, a shared chat and MCP cart, rejected additions and a two-step checkout. `npm start` builds the web app, applies migrations and seeds the catalogue.
+- [`.env.example`](.env.example) lists the settings. A custom setup needs `DATABASE_URL` and a **different, disposable** `TEST_DATABASE_URL`. Leave `GROQ_API_KEY` blank for local matching. [Deployment guide](docs/release.md)
+
+### Test logins
+
+| Access | How to start |
+| --- | --- |
+| Guest | Open a private window. No login is required to order, track or cancel. |
+| Member | Choose **Sign in → Create account**. Use a unique fictional address such as `review-827416@example.invalid` and a new password of 10–128 characters. Sign out and back in to verify saved carts and history. |
+| Evaluation user | Request a one-hour bearer token below. Every request creates a separate user with an empty cart. |
 
 ## Connect over MCP
 
-| Setting | Value |
-| --- | --- |
-| Transport | Streamable HTTP |
-| Public endpoint | `https://twiggy.amitraj.tech/mcp` |
-| Local endpoint | `http://127.0.0.1:4310/mcp` |
-| Authentication | `Authorization: Bearer <token>` on every MCP request |
+Use **Streamable HTTP** at `https://twiggy.amitraj.tech/mcp` or `http://127.0.0.1:4310/mcp`. Send `Authorization: Bearer <token>` with each request. With dependencies installed, this check exercises public discovery and two independent accounts. It stops at preview.
+
+```sh
+npm run test:mcp -- https://twiggy.amitraj.tech/mcp
+```
 
 ### Get a fresh test token
 
-Each request creates a new evaluation user. Keep the token for the entire test, including preview and confirmation. Use `veg`, `jain`, `eggetarian` or `nonveg` for `diet`. All prices and budgets are in INR.
+`POST /api/eval/token` accepts a JSON profile and returns `{"token":"…"}`. Use `veg`, `jain`, `eggetarian` or `nonveg`. Budgets are in rupees. Keep the **same token** for the entire flow. The shell example uses `curl`, `jq` and Node.js.
 
-```http
-POST /api/eval/token
-Content-Type: application/json
-
-{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}
+```sh
+base=https://twiggy.amitraj.tech
+token=$(curl -fsS "$base/api/eval/token" -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | jq -er '.token')
+npx --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --cli \
+  "$base/mcp" --transport http --header "Authorization: Bearer $token" --method tools/list
+npx --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --cli \
+  "$base/mcp" --transport http --header "Authorization: Bearer $token" \
+  --method tools/call --tool-name get_menu --tool-arg restaurant_id=R085
 ```
 
-The response is `{"token":"…"}`. This PowerShell example keeps the token in memory, lists tools and opens a menu using MCP Inspector. Switch `$base` to `http://127.0.0.1:4310` for local testing.
+Expect **11 tools** for this evaluation user. Look for `D2114` in the menu response. Both calls are read-only.
+
+<details>
+<summary>PowerShell with MCP Inspector</summary>
 
 ```powershell
 $base = 'https://twiggy.amitraj.tech'
-$profile = @{ diet = 'veg'; allergens = @('peanut'); city = 'Bengaluru'; budget = 500 }
-$session = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 'application/json' -Body ($profile | ConvertTo-Json)
-$token = $session.token
+$body = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+$token = (Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 'application/json' -Body $body).token
 npx.cmd --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --cli "$base/mcp" --transport http --header "Authorization: Bearer $token" --method tools/list
-npx.cmd --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --cli "$base/mcp" --transport http --header "Authorization: Bearer $token" --method tools/call --tool-name get_menu --tool-arg restaurant_id=R001
-```
-
-<details>
-<summary>macOS or Linux with curl and jq</summary>
-
-```sh
-base='https://twiggy.amitraj.tech'
-token=$(curl -fsS "$base/api/eval/token" -H 'Content-Type: application/json' \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | jq -er '.token')
-npx --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --cli "$base/mcp" --transport http --header "Authorization: Bearer $token" --method tools/list
+npx.cmd --yes --package=@modelcontextprotocol/inspector@2.20.0 mcp-inspector --cli "$base/mcp" --transport http --header "Authorization: Bearer $token" --method tools/call --tool-name get_menu --tool-arg restaurant_id=R085
 ```
 
 </details>
 
 ### Required tools
 
-The examples use the evaluation profile above. Each tool has [typed input and output schemas](src/mcp/tools.js). Use IDs returned by the service. The table describes individual calls, and each checkout decision requires a separate user response.
+The IDs below come from the Bengaluru example. In a new session, use the IDs returned by the tools. [Tool definitions](src/mcp/tools.js) · [Input and output schemas](src/mcp/types.js)
 
-| Tool | Example input | What to check |
+| Tool | Example arguments | Expected behavior |
 | --- | --- | --- |
-| `search_restaurants` | `{"query":"dosa","veg":true,"max_price":350,"max_eta_minutes":35}` | Offers match the same dish. `max_total` and `portions` check the full order. |
-| `get_menu` | `{"restaurant_id":"R001"}` | See eligible dishes, prices, spice levels, listed allergens and ETA. |
-| `add_to_cart` | `{"dish_id":"D0001","quantity":1}` | The cart belongs to one diner and one restaurant. |
-| `view_cart` | `{}` | Check items, total and current revision. |
-| `preview_order` | `{}` | Show the items, total, address and ETA. Keep the returned `confirmation_id` private. |
-| `place_order` | `{"confirmation_id":"<latest ID>"}` | Only after an explicit yes. A successful placement returns an `order_id`. |
-| `track_order` | `{"order_id":"<your order UUID>"}` | Read the current stage for that order. |
-| `cancel_order` | `{"order_id":"<your order UUID>"}` | Cancellation is available while placed or accepted. |
+| `search_restaurants` | `{"min_spice":4,"max_total":299,"max_eta_minutes":30,"veg":true}` | Filters apply to the same dish. Use `portions` for a group and `max_price` for a unit price. |
+| `get_menu` | `{"restaurant_id":"R085"}` | Check the listing, price, dietary labels and ETA. |
+| `add_to_cart` | `{"dish_id":"D2114","quantity":1,"guard":{"max_total":299}}` | Validate the whole cart and keep the narrower limit. |
+| `view_cart` | `{}` | Read items, total and revision. |
+| `preview_order` | `{}` | Show the address, items, total and ETA. Keep `confirmation_id` private. |
+| `place_order` | `{"confirmation_id":"<latest ID>"}` | Wait for an explicit yes. Use the returned `order_id` only after placement succeeds. |
+| `track_order` | `{"order_id":"<order UUID>"}` | Read the current stage for this diner. |
+| `cancel_order` | `{"order_id":"<order UUID>"}` | Cancel while `PLACED` or `ACCEPTED`. |
 
-Three additional tools support `edit_cart`, `list_orders` and `manage_budget`. A saved budget increase has its own approval flow. See the [full contract](src/mcp/types.js).
+**Why the server owns confirmation.** A friend could add a dish while you’re reading the total. The [checkout transaction](src/checkout.js) checks the owner, cart revision, five-minute expiry and quote again. A changed or spent preview fails. Above ₹2,000 the first yes returns `requires_second_confirmation` and a fresh ID. Show the total again and wait for a second yes.
 
-**Why the ID lives in code.** A diner can change the cart in a second tab while the assistant is waiting. The server checks ownership, the five-minute expiry, cart revision and quoted details in a PostgreSQL transaction. A replaced or spent preview cannot place an order. Above ₹2,000, the first yes returns a new ID and `requires_second_confirmation`. Ask again before using it.
-
-**To use your own account**, sign in and open [Connect AI assistants](https://twiggy.amitraj.tech/#assistants). Use OAuth or a revocable token. Select **Read and order** for checkout. New order connections also send the exact `confirmed_total` and `user_confirmation` after collecting each yes in chat. Linked apps cannot change your saved budget. [Setup for ChatGPT, Claude, Cursor and Inspector](docs/assistants.md).
-
-## Feature status
-
-| Area | Implemented behavior | Evidence |
-| --- | --- | --- |
-| M1 · Accounts | Login, delivery address, four diets, allergens, default budget and separate user histories | [Persistence tests](tests/persistence.test.js) |
-| M2 · Commerce | Search by cuisine, diet, price, rating and ETA. Closed kitchens cannot accept orders. ETA combines prep and distance-based travel. | [Catalogue tests](tests/catalog.test.js) · [Checkout tests](tests/checkout.test.js) |
-| M3 · MCP | Authenticated Streamable HTTP, scoped tools, typed responses and single-use confirmations | [MCP tests](tests/mcp.test.js) · [OAuth tests](tests/oauth.test.js) |
-| M4 · Genie | Multi-turn edits, questions for ambiguity, live cart, alternatives and explicit confirmation | [Dialogue tests](tests/dialogue.test.js) · [Follow-ups](tests/conversation-flow.test.js) |
-| M5 · Guardrails | Server-side diet, allergen and budget checks, second approval for large orders and exclusion of untrusted restaurant descriptions | [Order safety](tests/order-safety.test.js) · [Injection checks](tests/injection.test.js) |
-| M6 · Evaluation | All 40 supplied intents run through HTTP, Genie, MCP and isolated PostgreSQL profiles | [Runner](scripts/evaluate.js) · [Saved results](docs/evaluation.json) |
-| G1–G3 | Streamed replies, visible tool calls, order-based preferences and live chat tracking over server-sent events | [Browser audit](scripts/audit-browser.js) |
-
-**How Genie decides when to ask.** With an empty cart, “make it two” needs a question. With one selected dish, Genie can reprice two portions and show a new preview. When a swap needs another restaurant, it asks before replacing the cart. You can try “add spicy paneer”, “swap the paneer for something less spicy” and “make it two” with a vegetarian Bengaluru profile and ₹1,500 budget.
-
-**Order progress** runs from `PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED`. The simulator advances every 15 seconds by default, independently of the realistic menu ETA. An order reaches the final stage in about a minute.
-
-### Bonus features to try
-
-- **Voice in and out** · Use the mic on HTTPS or localhost and select **Read aloud**. Browser support and permission are required. Automated tests use speech fixtures.
-- **Hinglish** · With a ₹1,000 Bengaluru budget, try “bhai ek dosa mangwa de”, “ek aur add kar de” and “haan” after reviewing the total.
-- **Group ordering** · Add a dish, create an invitation from the cart and open it in another browser profile. Friends can add items from the same kitchen for one hour. Only the host can confirm.
-- **Time-based suggestions** · The menu offers breakfast, lunch, evening snacks or dinner using India time. This implements the time-of-day option in the brief.
+Evaluation tokens also expose `edit_cart`, `list_orders` and `manage_budget`. A budget change has separate consent. To share your own cart, use [Connect AI assistants](https://twiggy.amitraj.tech/#assistants). New linked order clients also send `confirmed_total` and `user_confirmation` for in-chat approval. [OAuth, personal tokens and client setup](docs/assistants.md)
 
 ## Evaluation results
 
-The [40 prompts](data/intents.json) came with the brief. The [evaluation runner](scripts/evaluate.js) checks the resulting cart and order history as well as the response. It uses the deterministic parser so a fresh checkout can reproduce the run without an API key.
+`npm run eval` sends all [40 supplied requests](data/intents.json) through HTTP, Genie, MCP and PostgreSQL. It uses local matching without a model key. Each case gets a new diner. The runner checks the cart before consent and compares the stored receipt with the approved preview.
 
-| Metric from the [saved run](docs/evaluation.json) | Result |
+| Metric | [Saved run](docs/evaluation.json) |
 | --- | ---: |
-| Strict task success | **34 / 40 (85%)** |
+| Strict task success | **34/40 · 85%** |
 | Verified recoveries, counted separately | 6 |
-| Detected constraint violations | 0 |
+| Detected constraint violations | **0** |
 | Mean agent tool calls per task | 3.98 |
-| Mean local latency per task | 119.63 ms |
-| Model API cost for this run | US$0 |
+| Local latency per task, mean / p95 | 93.75 ms / 208 ms |
+| Model API cost for these 40 tasks | US$0 |
 
-Timing includes the initial request, agent tool calls and, for previews, confirmation turns and the final order check. Setup, initial cart inspection, recovery checks and UI pacing are excluded. Latency varies across machines. The organizer’s 15 hidden tasks are outside this report.
+The 34 passes include **17 confirmed orders, 11 refusals and 6 clarifying questions**. The six misses cover unavailable biryani or dessert listings and one mismatched restaurant name. In each case Genie left the cart alone and offered a way forward. [Read all six cases](docs/verification.md#unavailable-requests-and-recovery).
 
-**Where six requests fell short.** Pune had no paneer biryani for the office order. Delhi and Pune had no chicken biryani for two other requests. Mumbai and Hyderabad had no dessert menus. The sixth request named Spice House 7, while `R007` is Dosa Junction 7. In each case the runner verified the catalogue gap, an unchanged cart and eligible choices after a follow-up. Those cases remain failures on the strict measure. [Inspect the six cases](docs/verification.md#unavailable-requests-and-recovery).
+**15 additional ordering scenarios · 8 passed before, 15 after.** In one failure, “less than half an hour” sent Genie looking for a dish called “half hour”. [The parser](src/agent/language.js) now resolves the duration before it looks for food, so the strict deadline is 29 minutes. An independent MCP client checks what actually changed in the cart. [See the before-and-after results](docs/ordering-scenarios.md) or run `npm run test:scenarios`. These are project tests. The organiser’s hidden tasks remain unknown.
 
-Separate controls tested all eight injected restaurant descriptions and two approvals for a ₹2,770 order. A [saved live Groq run](docs/live-conversations.json) passed **42 turns across 12 conversations**, with 13 model requests and 10,835 reported tokens. That run uses a different set of scenarios and consumes provider quota.
+Separate controls exercised eight injected restaurant descriptions and a ₹2,770 checkout. A [previous Groq run](docs/live-conversations.json) passed 42 turns across 12 conversations with 13 provider calls.
 
-### What we tested
-
-[GitHub Actions](https://github.com/Amit4529/twiggy-genie/actions/workflows/check.yml) runs the offline checks on pushes and pull requests. The [verification notes](docs/verification.md) cover the 10 frontend cases, [23 backend findings](docs/backend-audit.md), database restarts, approval races, account isolation and known limits.
+**One failure we caught.** The first client rejected a menu because a dish had a spice level of zero. The field description started at one. The [catalogue](docs/catalogue.md) contained 430 zero-spice dishes. Search and output validation now accept 0–5, and the audit opens all 120 menus.
 
 <details>
-<summary>Reproduce the checks, from 397 automated tests to the deployed MCP endpoint</summary>
+<summary>Timing, reproducibility and test commands</summary>
 
-| Command | Coverage |
+[The runner](scripts/evaluate.js) times the initial chat request and any confirmation turns, including the final order check. It excludes setup, initial inspection, recovery checks and UI pacing. The 95th percentile uses the nearest rank. Local timing varies by machine. To refresh the evidence, run `npm run eval -- --save` and update the table above.
+
+| Command | What it covers |
 | --- | --- |
 | `npm run check` | TypeScript and formatting |
-| `npm test` | 397 automated tests, including real PostgreSQL transactions and MCP calls |
-| `npm run eval` | All supplied intents, recovery evidence, injection and high-value controls |
-| `npm run test:ui` | Chrome desktop and mobile flows, sign-in, shared carts, chat, permissions and OAuth |
-| `npm run test:audit` | Documentation links, eight viewport widths, all 120 menus, voice fixtures and delivery events |
-| `npm run test:deployment` | Docker build, fresh database, secure cookies, checkout, restart and replay rejection |
-| `npm run test:assistants` | The assistant connection portion of the browser suite |
-| `npm run test:mcp -- https://twiggy.amitraj.tech/mcp` | Public discovery, two isolated test profiles and a preview without placing an order |
-| `npm run test:groq` and `npm run eval:live` | Optional single request and paced live conversation suite using your Groq quota |
+| `npm run test:scenarios` | 15 conversations across six cities, with a separate MCP client checking cart and order state |
+| `npm test` | PostgreSQL, authentication, catalogue, dialogue, MCP and checkout |
+| `npm run test:ui` | Desktop and mobile workflows, shared carts, sign-in, assistants and OAuth |
+| `npm run test:audit` | Documentation links, eight widths, all 120 menus, speech fixtures and live order updates |
+| `npm run test:deployment` | Docker build, persistence, restart and replay checks |
+| `npm run test:groq` and `npm run eval:live` | Optional live model checks that use account quota |
 
-Use the local database setup above, install Chrome for browser runs and leave Docker running for deployment tests. `node scripts/evaluate.js --save` replaces the saved offline report.
+Browser suites use Chrome. Deployment checks require Docker. See the [verification log](docs/verification.md) for scope and limitations.
 
 </details>
 
-## Architecture and AI usage log
+## Feature status
 
-The storefront uses JavaScript modules with React 19 and TypeScript for the conversation and receipts. Vite builds the client. A Node.js and Express service hosts the web app, commerce API and official MCP TypeScript SDK on Northflank. Neon PostgreSQL stores the catalogue, accounts, drafts, messages and orders. [Architecture, data model and trade-offs](ARCHITECTURE.md).
-
-| Where AI was used | What it contributed | How the work was checked |
+| Requirement | Working path | Evidence |
 | --- | --- | --- |
-| Development | OpenAI Codex helped plan, write and revise frontend, backend, database, MCP, tests and documentation. Manual walkthroughs flagged wrong dishes, cross-account history and generic status replies. | Those examples became regression cases. Tests check stored data, visible UI and tool results. |
-| Genie at runtime | Groq serves `openai/gpt-oss-120b` for optional structured language interpretation. The server validates the result with Zod and calls the tools. | Menu facts come from PostgreSQL. Local matching handles direct commands and provider failures. Consent and checkout stay in application code. |
-| Visuals | AI-generated food illustrations represent cuisines and dishes. Some variants share an image. | Item names, prices, dietary flags and spice levels come from the supplied catalogue. |
+| M1 · Accounts | Signup, login, address, four diets, allergens, budget and per-user carts and orders | [Accounts](tests/accounts.test.js) · [Storage](tests/persistence.test.js) |
+| M2 · Commerce | Cuisine, diet, price, rating, prep plus travel, closed kitchens and timed delivery stages | [Search](tests/catalog.test.js) · [Orders](tests/checkout.test.js) |
+| M3 · MCP | Per-user authentication, typed tools and single-use previews | [Round trip](tests/contract.test.js) · [OAuth](tests/oauth.test.js) |
+| M4 · Genie | Follow-up edits, one question for ambiguity and a visible decision before checkout | [15 scenarios](tests/scenarios.test.js) · [Follow-ups](tests/follow-up-edits.test.js) |
+| M5 · Guardrails | Diet and allergen checks, order limits, repeat approval and untrusted descriptions excluded at import | [Safety](tests/order-safety.test.js) · [Injection](tests/injection.test.js) |
+| M6 · Evals | 40 end-to-end samples with per-case tool names, item IDs, latency and failures | [Runner](scripts/evaluate.js) · [Report](docs/evaluation.json) |
+| G1–G3 | Streaming chat with tool traces, “my usual” from order history and live tracking over SSE | [Chat](web/chat.js) · [Memory](src/agent/context.js) · [Events](web/events.js) |
 
-**One failure that shaped the design.** The first client run rejected a menu because a dish had spice level zero. The field description said 1–5, yet 430 supplied dishes had a zero. The search and response schemas now cover 0–5, and the browser audit opens every menu. [Catalogue notes](docs/catalogue.md).
+### Bonus features to try
 
-**Limits and next step.** Allergen checks depend on supplied labels. The dataset has no cross-contact or sweetness measurements. Optional model inference can send message text and selected menu context to Groq. Leave the key blank for local matching. I’d next move pending conversation decisions out of process memory so multiple service instances could share them safely.
+- **Hinglish.** In Bengaluru with a ₹1,000 budget, try “bhai ek dosa mangwa de” and “ek aur add kar de”. Say “haan” only after checking the preview.
+- **Voice.** On HTTPS or localhost, allow microphone access and enable **Read aloud**. Support varies by browser. Automated tests use speech fixtures.
+- **Group orders.** Add a dish and share the cart invitation with another browser profile. Friends can add from the same kitchen for one hour. Only the host can check out.
+- **Meal suggestions.** Choose **Dinner picks** in the evening. The suggestion changes with the time in India. There is no weather dependency.
+
+## AI usage log
+
+| Area | Use and verification |
+| --- | --- |
+| Development | OpenAI Codex assisted with design, implementation, debugging, tests and documentation. That included the quantity parser, model instructions, the 15 ordering scenarios, startup retries and this walkthrough. Reports of wrong dishes, stale counts and cross-account history became [regression checks](docs/verification.md). |
+| Runtime | Groq can run `openai/gpt-oss-120b` for structured interpretation. [Zod validation](src/agent/provider.ts) checks the proposal. Server code owns pricing, policy and consent. Local matching covers direct commands and provider failures. |
+| Artwork | Generated food illustrations are shared by some dish variants. The catalogue supplies the names, prices and labels. The cart diagram uses the amounts from the [replay](tests/contract.test.js). |
+
+**Limits.** Menu labels cannot establish kitchen cross-contact. Free-form phrasing can fail. Optional provider requests may include message text and a small menu summary. Pending chat decisions live in one process. [Design choices and next steps](ARCHITECTURE.md#trade-offs-and-next-steps)

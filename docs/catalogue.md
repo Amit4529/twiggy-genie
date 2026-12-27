@@ -15,7 +15,7 @@ The [restaurants](../data/restaurants.json), [dishes](../data/dishes.json) and [
 
 ## Six requests with missing data
 
-- Intent 5 requests ten paneer biryanis in Pune with a ₹400 cap. No local restaurant serves biryani. An available ₹2,100 cart separately exercises the second approval.
+- Intent 5 requests ten paneer biryanis in Pune with a ₹400 cap. No local restaurant serves biryani. A [separate Mumbai test](../tests/contract.test.js) uses ten portions of Paneer Biryani at ₹277 each. The ₹2,770 total exercises the second approval.
 - Intent 6 names Spice House 7. The actual R007 is Dosa Junction 7. Resolving a restaurant by a guessed suffix could place an order with the wrong business. The injection suite uses all eight real affected IDs.
 - Intents 15 and 29 request chicken biryani in Delhi and Pune. Neither has a biryani kitchen.
 - Intents 20 and 34 request dessert in Mumbai and Hyderabad. Neither has a Desserts menu.

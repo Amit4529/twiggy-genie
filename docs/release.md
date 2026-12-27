@@ -12,6 +12,8 @@ Start Docker and install Node.js 24.14+ and Chrome. From a clean checkout in Pow
 npm.cmd ci --ignore-scripts
 npm.cmd run db:setup
 npm.cmd run check
+npm.cmd run test:contract
+npm.cmd run test:scenarios
 npm.cmd test
 npm.cmd run eval
 npm.cmd run test:ui
@@ -54,8 +56,16 @@ npm.cmd run test:mcp -- "$origin/mcp"
 
 - `/live` checks the process. `/health` checks PostgreSQL and the installed schema. Both should return `{"ok":true}`. The `Origin` header also checks that the app accepts browser requests from the public site. If it returns 403, check `PUBLIC_ORIGIN` and the most recent deployment.
 - The public MCP check creates two independent evaluation users and previews a cart. It places no order.
+- Use `/live` for frequent process checks. A `/health` request also queries PostgreSQL. Choose its interval with the database compute budget in mind. After a release, compare the JavaScript asset name on the public homepage with the build and replay an updated conversation to confirm the new code is serving traffic.
 - Try the [guest walkthrough](../README.md#try-it-in-a-minute) in a private window. For group ordering, open an invitation in a second browser profile. Verify a spoken request and read-aloud on a device with a microphone and speaker.
-- During the review period, keep the public origin stable and check service health, PostgreSQL storage, compute and provider quotas. Keep personal data and payments out of this simulation.
+- Keep the same working public URL available through **31 January 2027**. Check service health, PostgreSQL storage, compute and provider quotas. Keep personal data and payments out of this simulation.
+
+### If a guest session stalls
+
+1. Record the time and failing path. Compare `/live` with `/health`. If only readiness fails, check database availability and migration logs. If both fail, check the running service and its deployment logs.
+2. If discovery returns HTTP 503, check the host logs for `/.well-known/oauth-authorization-server`. Repeat the public MCP check once the host recovers. Keep the first result when reporting reliability.
+3. Open a new private window and try the current meal suggestion. Look for dish names, prices, ETAs and a tool trace. The cart should remain empty. A healthy status endpoint alone cannot confirm that chat works.
+4. The web app retries selected reads once. Use **Retry loading** if a session fails. If the connection drops after checkout, check order history before trying again.
 
 ## Optional migration and other hosts
 

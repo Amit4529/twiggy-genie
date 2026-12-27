@@ -4,16 +4,41 @@ All orders are simulated. Automated local suites use isolated PostgreSQL schemas
 
 ## Latest results
 
-The [GitHub verification run for 7cb2dbd](https://github.com/Amit4529/twiggy-genie/actions/runs/51830347334) passed all steps. Local verification returned 397 passing tests with none skipped. The browser audit opened every menu in six cities. Docker checks covered a fresh database, checkout, restart and replay rejection.
+**27 December 2026 · Local verification.** The revised source ran with Node.js 24.24.0, PostgreSQL 17.12 and headless Chromium. A separate test database was used. No Groq key was needed.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` and `npm test` | Type checking and formatting passed. **424 tests passed** with none skipped. |
+| `npm run test:contract` | Four of those 424 tests replay the [dosa example](../tests/contract.test.js), all eight tools with two isolated diners, four blocked additions and the second approval for ₹2,770. |
+| `npm run test:scenarios` | [15/15 additional conversations](ordering-scenarios.md) passed, up from 8/15 on 69678f2. The scenario file was identical on both runs. These 15 and [eight follow-up tests](../tests/follow-up-edits.test.js) are included in the 424 above. |
+| MCP Inspector CLI 2.20.0 | On a local Streamable HTTP server, `tools/list` returned all 11 evaluation tools. `get_menu` for `R085` included `D2114`. |
+| `npm run eval` | [34/40 strict matches](evaluation.json) including 17 orders, 11 refusals and 6 clarifications. Six separate recoveries. Zero detected constraint violations. Mean 3.98 calls, 93.75 ms mean latency, 208 ms p95 and US$0 model cost. |
+| Browser checks | All six UI scripts and the browser audit passed. The audit opened 120 menus across six cities and checked navigation at eight viewport widths. Speech used browser fixtures. |
+
+**Public service, 26 December.** The first guest session failed to load. MCP discovery returned HTTP 503 on the first attempt. On retry, the [SDK check](../scripts/check-mcp.js) verified discovery, 11 tools, two independent users and a preview without placing an order. After an initial timeout, **Dinner picks** in Bengaluru returned three suggestions with prices, ETAs and a visible trace. The empty cart stayed at ₹0.
+
+The web app now retries selected reads once. The browser tests cover transient failures. The public observations above predate those changes. They do not establish the cause of the outages or guarantee uptime. [Repeat the public checks](release.md#verify-the-deployed-app) after deployment.
+
+## Earlier deployment evidence
+
+The [GitHub workflow for 69678f2](https://github.com/Amit4529/twiggy-genie/actions/runs/51838948821) passed on the original revision. Earlier Docker checks covered a fresh database, checkout, restart and replay rejection. The [GitHub workflow](https://github.com/Amit4529/twiggy-genie/actions/workflows/check.yml) runs the Docker suite on pushes. Local verification above used PostgreSQL directly and provider fixtures. See the run for a particular commit for its Docker result.
 
 | Public check | Observation |
 | --- | --- |
-| Private Chrome session | In Bengaluru, “Show me dosa under ₹350” returned three cards. Selecting the first showed a ₹272 preview. Declining and reloading kept the earlier choices readable without a live confirmation button. [Screenshots](../README.md) |
+| Private Chrome session | In Bengaluru, “Show me dosa under ₹350” returned three cards. Selecting the first showed a ₹272 preview. Declining and reloading kept the earlier choices readable without a live confirmation button. [Screenshots](#mobile-storefront) |
 | MCP Inspector 2.20.0 | A new bearer token listed 11 tools and opened R001 at the public endpoint. |
 | Official SDK | The [public check](../scripts/check-mcp.js) validated discovery, schema presence, menu restrictions, a preview and an independent empty cart. |
 | Linked account | A separate synthetic run checked a guest-to-member transition and a ₹100 simulated Pune order. The server rejected missing approval and replay. Genie returned the same order ID, stage and ETA. The temporary assistant connection was revoked. |
 
 The saved live run passed all 42 turns across 12 conversations. Groq handled 13 requests using GPT-OSS 120B and reported 10,835 tokens. The remaining 29 turns used local decisions and commerce tools. These counts describe one run, excluding earlier debugging requests. The separate supplied dataset run passed 34 of 40 tasks with zero detected constraint violations. Neither figure includes the organizer's hidden tasks.
+
+### Mobile storefront
+
+This earlier walkthrough starts with “Show me dosa under ₹350” in Bengaluru. The [current README](../README.md#try-it-in-a-minute) uses the first supplied request with a tighter budget.
+
+| Ask | Compare | Review |
+| :---: | :---: | :---: |
+| ![Guest searching for dosa in Bengaluru](screenshots/home.jpg) | ![Three dosa options with prices, spice and ETA](screenshots/picks.jpg) | ![The selected large masala dosa at ₹272 with Yes and No controls](screenshots/preview.jpg) |
 
 ## Unavailable requests and recovery
 
@@ -61,7 +86,7 @@ Run `npm run build` and then `node scripts/frontend-browser.js` for the ten scen
 | --- | --- |
 | 1 | An unseen preview, an off-screen prompt and a late simulated voice result cannot place an order. The visible confirmation places exactly one. |
 | 2 | A failed refresh preserves the accepted receipt. A lost placement response leads to order history. |
-| 3 | A delayed startup preserves the draft. An unavailable Genie status endpoint leaves discovery usable. A failed initialization can be retried. |
+| 3 | Transient startup reads recover once. Session creation stays under manual control after a failure. A delayed startup preserves the draft. An unavailable Genie status endpoint leaves discovery usable. |
 | 4 | Diet, price and delivery filters apply inside the menu. Showing the full menu still enforces the saved diet. |
 | 5 | Rapid additions reach the cart. A budget rejection leaves later edits usable. Keyboard focus and scroll survive updates. |
 | 6 | Unsaved diet, address and allergy edits can be saved before registration, retried or explicitly discarded. |
@@ -79,6 +104,8 @@ Follow the [PostgreSQL setup](release.md#reproduce-the-release-checks) first. Ea
 | Command | Coverage | Uses the Groq key |
 | --- | --- | --- |
 | `npm run check` | TypeScript and formatting | No |
+| `npm run test:scenarios` | 15 additional ordering conversations with an independent client verifying state | No |
+| `npm run test:contract` | Four focused checks of the README examples over real HTTP and MCP | No |
 | `npm test` | Tests covering authentication, real MCP client calls, cart safety, concurrent writes, database restarts and provider failure fixtures | No |
 | `npm run test:ui` | Chrome checkout, two browsers, sign-in, shared carts, city changes, English status questions and simulated provider outages | No |
 | `npm run test:audit` | Production build, all 120 restaurant menus, eight viewport widths, navigation, voice API fixtures, delivery events and account behavior | No |
@@ -98,7 +125,7 @@ Optional live evaluation requires a configured Groq key. Use a Free organization
 | M1 · Accounts | Registration creates a new member and rotates the cookie. Copying the guest cart and favorites is optional. Guest orders and chats stay separate. Logging into a different account restores that user's records. Tests cover wrong passwords, expired credentials, session isolation and restoring preferences, orders, favorites and history after restart. |
 | M2 · Commerce | The Chrome sweep opened all 120 menus in six cities and checked 25 dish rows each. Closed kitchens have no add controls. Tests cover location, filters, ETA, changed prices, restaurant closure, cancelled orders and every delivery stage. |
 | M3 · MCP | Inspector CLI 2.20.0 listed all required tools over Streamable HTTP and ran menu, add and preview with a fresh identity. The official SDK tests also covered replay, two clients, checkout, tracking and cancellation. Unauthorized access to the running endpoint returned 401. |
-| M4 · Genie | The live run covers indirect food names, follow-up ranking, spice questions, changing a quantity, refusing a substitution, tracking, repeat orders and positive and negative confirmation. The cart preview and approval come from application code. |
+| M4 · Genie | The earlier live run covers indirect food names, follow-up ranking, spice questions, changing a quantity, refusing a substitution, tracking, repeat orders and positive and negative confirmation. The cart preview and approval come from application code. |
 | M5 · Guardrails | Checked all 3,000 dishes against four diets and seven exclusions individually, totalling 33,000 assertions. Additional tests cover combined restrictions, injected descriptions, ₹1,999 / ₹2,000 / ₹2,001, expired previews, stale prices and 20 concurrent retries. Each of the two retry tests produced exactly one successful write. |
 | M6 · Evaluation | [Saved offline measurements](evaluation.json) show 34/40 strict task matches and zero observed constraint violations. The [six unavailable matches](catalogue.md) have verified recoveries and remain unmet on the strict measure. This score excludes the separate live regression suite. |
 | G1–G3 | Chat streams tool names and response text. Order history supports “my usual”. Chrome observed live status events through delivery. Archived messages retain read-only suggestions. The restart tests check that no approval or checkout button can be replayed. |
